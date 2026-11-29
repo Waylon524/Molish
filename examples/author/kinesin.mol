@@ -1,0 +1,14 @@
+model Kinesin
+use occupancy
+actors Head = HeadA, HeadB
+sites Station = S0, S1, S2, S3
+track Microtubule = S0, S1, S2, S3
+initial bound(HeadA, S0) & bound(HeadB, S1)
+
+rule lift(rear: Head, support: Head, a: Station, b: Station, c: Station) = release(rear, a) when bound(support, b) & next(Microtubule, a, b) & next(Microtubule, b, c) & vacant(c)
+rule land(swing: Head, support: Head, b: Station, c: Station) = bind(swing, c) when bound(support, b) & next(Microtubule, b, c)
+
+query two_steps = bound(HeadA, S2) & bound(HeadB, S3)
+query no_landing = bound(HeadB, S3) without land
+query lost_contact = detached(HeadA) & detached(HeadB)
+query backwards = bound(HeadB, S0)

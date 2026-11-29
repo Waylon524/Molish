@@ -1,0 +1,20 @@
+model Kinesin32
+use occupancy
+actors Head = HeadA, HeadB
+actors Complex = Motor
+sites Station = S0, S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S15, S16, S17, S18, S19, S20, S21, S22, S23, S24, S25, S26, S27, S28, S29, S30, S31
+track Microtubule = S0, S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S15, S16, S17, S18, S19, S20, S21, S22, S23, S24, S25, S26, S27, S28, S29, S30, S31
+# Qualitative cycle marker on the complex. Its phase is a teaching assumption.
+state Phosphate of Motor = released, retained
+initial bound(HeadA, S0) & bound(HeadB, S1)
+
+rule lift(rear: Head, support: Head, a: Station, b: Station, c: Station) = release(rear, a) when bound(support, b) & next(Microtubule, a, b) & next(Microtubule, b, c) & vacant(c) also set(Phosphate, retained)
+rule release_Pi(swing: Head) when detached(swing) & is(Phosphate, retained) -> set(Phosphate, released)
+rule land(swing: Head, support: Head, b: Station, c: Station) = bind(swing, c) when bound(support, b) & next(Microtubule, b, c) & is(Phosphate, released)
+
+query two_steps = bound(HeadA, S2) & bound(HeadB, S3)
+expect reachable two_steps
+
+query without_Pi_release = bound(HeadA, S2) & bound(HeadB, S3) without release_Pi
+expect unreachable without_Pi_release
+invariant supported = not (detached(HeadA) & detached(HeadB))

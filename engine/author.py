@@ -1,0 +1,572 @@
+"""Compile named, finite mechanism models to the existing 0.4 package / 0.3 core."""
+
+import re
+from itertools import groupby
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from author_symbols import symbol_source
+from author_evidence import KINDS, STANCES, lower_evidence, source_record
+from author_counts import COMPARISONS, Counter, comparison, linear, natural
+from finite03 import C, V, Engine, adds, drops, free, has, skel, template
+from local_rules import lower_rules
+from molish04 import assemble, model04
+
+NAME = r"[A-Za-z_][A-Za-z_0-9]*"
+LIBRARY = Path(__file__).resolve().parents[1] / "author" / "lib"
+CONTACT, ALL_ACTORS, ALL_SITES = 1, 1, 2
+BUILTIN_CALLS = {"is", "set", "bound", "detached", "vacant", "next", "occupy", "vacate"}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def names(raw):
+    values = [item.strip() for item in raw.split(",")]
+    require(all(re.fullmatch(NAME, value) for value in values), f"expected comma-separated names in {raw!r}")
+    return values
+
+
+def parameters(raw):
+    result = {}
+    for item in raw.split(",") if raw else ():
+        match = re.fullmatch(rf"\s*({NAME})\s*:\s*({NAME})\s*", item)
+        require(match, f"expected name: type in {item!r}")
+        name, kind = match.groups()
+        require(name not in result, f"duplicate parameter {name}")
+        result[name] = kind
+    return result
+
+
+def call(raw):
+    match = re.fullmatch(rf"({NAME})\s*\(([^()]*)\)", raw.strip())
+    require(match, f"expected a call in {raw!r}")
+    return match[1], names(match[2])
+
+
+def expression(raw):
+    raw = raw.strip()
+    if match := re.fullmatch(rf"(increase|decrease) ({NAME}) by (.+)", raw):
+        return match[1] + " by", [match[2], match[3]]
+    if match := re.fullmatch(r"(.+?)\s*(==|!=|<=|>=|<|>)\s*(.+)", raw):
+        return match[2], [match[1].strip(), match[3].strip()]
+    if match := re.fullmatch(rf"(not|add|remove)\s+({NAME}\s*\(.*\))", raw):
+        op, args = call(match[2])
+        return match[1] + " " + op, args
+    return call(raw)
+
+
+def calls(raw):
+    return [expression(item) for item in raw.split("&")]
+
+
+def unique(records):
+    # Canonical MolIR sets can acquire duplicates after constant substitution.
+    return [item for item, _ in groupby(sorted(records))]
+
+
+def contact_condition(guard):
+    return guard[0] == 4 or (guard[0] in (2, 3, 8) and guard[1] == CONTACT)
+
+
+@dataclass
+class StateField:
+    group: str
+    values: list
+    relations: list
+
+    def instructions(self, owner, value, effect):
+        # Each non-default enum value has a unary marker. Assignment atomically
+        # clears the other markers, including on writes without a preceding is().
+        if effect:
+            return [(adds if i == value else drops)(rid, owner)
+                    for i, rid in enumerate(self.relations, 1)]
+        if value:
+            return [has(self.relations[value - 1], owner)]
+        return [[3, rid, [owner]] for rid in self.relations]
+
+
+@dataclass
+class Initial:
+    values: dict = field(default_factory=dict)
+    facts: list = field(default_factory=list)
+    counts: dict = field(default_factory=dict)
+
+
+@dataclass
+class AuthorModel:
+    name: str = ""
+    entities: dict = field(default_factory=dict)  # symbol -> (ID, author kind)
+    groups: dict = field(default_factory=dict)    # sort -> (ID, kind, members)
+    slots: dict = field(default_factory=dict)     # slot -> (ID, owner, ordered enum labels)
+    fields: dict = field(default_factory=dict)    # state name -> per-member enum
+    relations: dict = field(default_factory=dict)  # name -> (relation ID, ordered group names)
+    dynamic_keys: dict = field(default_factory=dict)  # mutable relation -> unique keys
+    static_facts: set = field(default_factory=set)        # (relation ID, ordered entity IDs)
+    next_relation_id: int = CONTACT + 1
+    diagnostics: list = field(default_factory=list)
+    tracks: dict = field(default_factory=dict)
+    initial: Initial = field(default_factory=Initial)
+    alternatives: list = field(default_factory=list)
+    uses_occupancy: bool = False
+    imports_occupancy: bool = False
+    templates: dict = field(default_factory=dict)
+    rules: dict = field(default_factory=dict)     # rule -> (MolIR record, source template)
+    rule_parameters: dict = field(default_factory=dict)
+    queries: dict = field(default_factory=dict)
+    invariants: dict = field(default_factory=dict)  # name -> forbidden state target
+    target_parameters: dict = field(default_factory=dict)  # query/invariant -> ordered variable names
+    expectations: dict = field(default_factory=dict)  # query -> expected reachability
+    query_conditions: dict = field(default_factory=dict)  # named goal conditions in source order
+    compiled_rules: dict = field(default_factory=dict)  # wire ID -> (name, author operands)
+    sources: dict = field(default_factory=dict)
+    citations: list = field(default_factory=list)
+    counters: dict = field(default_factory=dict)
+    query_quantifiers: dict = field(default_factory=dict)
+
+    def unused(self, name):
+        require(name not in {"actor", "site", "track"} and not any(name in table for table in
+                (self.entities, self.groups, self.slots, self.fields, self.relations,
+                 self.templates, self.rules, self.queries, self.invariants, self.sources, self.counters)),
+                f"duplicate or reserved name {name}")
+
+    def allocate_relations(self, count):
+        first = self.next_relation_id
+        self.next_relation_id += count
+        return list(range(first, self.next_relation_id))
+
+    def entity(self, name, kind):
+        self.unused(name)
+        self.entities[name] = (len(self.entities) + 1, kind)
+
+    def terms(self, arguments, kinds, env):
+        require(len(arguments) == len(kinds), f"expected {len(kinds)} arguments, got {len(arguments)}")
+        result = []
+        for arg, kind in zip(arguments, kinds):
+            if arg in env:
+                actual, term, _ = env[arg]
+            else:
+                require(arg in self.entities, f"unknown entity or parameter {arg}")
+                identity, actual = self.entities[arg]
+                term = C(identity)
+            require(kind is None or kind == actual, f"{arg} has type {actual}, expected {kind}")
+            result.append(term)
+        return result
+
+    def group_term(self, arg, group, env):
+        _, kind, members = self.groups[group]
+        term, = self.terms([arg], [kind], env)
+        # Templates are checked again against concrete groups at instantiation.
+        matches = env[arg][2] in (None, group) if arg in env else arg in members
+        require(matches, f"{arg} must belong to {group}")
+        return term
+
+    def field_value(self, args, env):
+        require(len(args) == 3 and args[0] in self.fields, "expected is/set(field, owner, value)")
+        field = self.fields[args[0]]
+        owner, label = args[1:]
+        term = self.group_term(owner, field.group, env)
+        require(label in field.values, f"unknown value {label} for {args[0]}")
+        return field, term, field.values.index(label)
+
+    def instructions(self, op, args, env, effect=False, *, mechanism=False):
+        if op in ("increase by", "decrease by"):
+            name, amount = args
+            require(effect and name in self.counters, f"expected a counter update for {name}")
+            counter = self.counters[name]
+            require(not counter.readonly, f"read-only counter {name}")
+            return [[3, counter.id, int(op == "decrease by"), linear(amount, self.counters, counter.unit)]]
+        if op in COMPARISONS and (op != "!=" or any(a in self.counters or not re.fullmatch(NAME, a) for a in args)):
+            require(not effect, "counter comparison is a condition")
+            return [comparison(op, args, self.counters)]
+        if op.startswith("not "):
+            name = op[4:]
+            require(not effect and (name in self.relations or name == "bound"), "not expects a relation condition")
+            guard, = self.instructions(name, args, env, mechanism=mechanism)
+            return [[3, *guard[1:]]]
+        if op.startswith(("add ", "remove ")):
+            action, name = op.split()
+            require(effect and name in self.dynamic_keys, f"{action} expects a dynamic relation effect")
+            guard, = self.instructions(name, args, env)
+            return [[1 if action == "add" else 2, *guard[1:]]]
+        if op == "!=":
+            require(not effect, "entity inequality is a condition and can only be read")
+            return [[9, *self.terms(args, (None, None), env)]]
+        if op in self.relations:
+            if effect:
+                raise ValueError(f"use add/remove for {op}" if op in self.dynamic_keys else f"static relation {op} is read-only")
+            rid, groups = self.relations[op]
+            arity = "two" if len(groups) == 2 else str(len(groups))
+            require(len(args) == len(groups), f"{op} expects {arity} arguments")
+            return [has(rid, *(self.group_term(arg, group, env) for arg, group in zip(args, groups)))]
+        if op == ("set" if effect else "is"):
+            if args[0] in self.fields:
+                field, owner, value = self.field_value(args, env)
+                return field.instructions(owner, value, effect)
+            require(len(args) == 2 and args[0] in self.slots, f"expected a declared state and value in {op}")
+            slot, _, values = self.slots[args[0]]
+            require(args[1] in values, f"unknown value {args[1]} for {args[0]}")
+            return [[0, slot, values.index(args[1])]]
+        signatures = {"occupy": ("actor", "site"), "vacate": ("actor", "site")} if effect else {
+            "bound": ("actor", "site"), "detached": ("actor",), "vacant": ("site",),
+            "next": ("track", "site", "site")}
+        require(op in signatures, f"unknown {'effect' if effect else 'condition'} {op}")
+        terms = self.terms(args, signatures[op], env)
+        if op == "next":
+            return [[4, *terms]]
+        if mechanism:
+            self.uses_occupancy = True
+        if op in ("bound", "occupy", "vacate"):
+            return [{"bound": has, "occupy": adds, "vacate": drops}[op](CONTACT, *terms)]
+        return [free(CONTACT, 0 if op == "detached" else 1, *terms)]
+
+    def parameter_env(self, params, is_template=False):
+        env, binders = {}, []
+        for index, (arg, sort) in enumerate(params.items()):
+            require(arg not in self.entities and arg not in self.slots and arg not in self.fields and arg not in self.counters,
+                    f"parameter shadows declaration {arg}")
+            if is_template:
+                require(sort in ("entity", "actor", "site", "track"), f"unknown template type {sort}")
+                kind = sort
+            else:
+                require(sort in self.groups, f"unknown group {sort}")
+                sort_id, kind, _ = self.groups[sort]
+                binders.append(sort_id)
+            env[arg] = (kind, V(index), None if is_template else sort)
+        return env, binders
+
+    def target(self, name, raw_params, goal):
+        params = parameters(raw_params)
+        env, binders = self.parameter_env(params)
+        conditions = [(guard, source.strip()) for source in goal.split("&")
+                      for guard in self.instructions(*expression(source), env)]
+        self.target_parameters[name] = list(params)
+        return [binders, unique([g for g, _ in conditions])], conditions
+
+    def intervention(self, item):
+        match = re.fullmatch(rf"({NAME})(?:\s*\(([^()]*)\))?", item.strip())
+        require(match, f"invalid intervention {item!r}")
+        rule, raw = match.groups()
+        require(rule in self.rules, f"unknown intervention rule {rule}")
+        if raw is None:
+            return rule, None
+        args = names(raw) if raw.strip() else []
+        sorts = self.rules[rule][0][2]
+        require(len(args) == len(sorts), f"{rule} expects {len(sorts)} intervention arguments")
+        groups = {sort: group for group, (sort, _, _) in self.groups.items()}
+        for arg, sort in zip(args, sorts):
+            self.group_term(arg, groups[sort], {})
+        return rule, args
+
+    def forbidden(self, disabled):
+        records = []
+        for item in disabled:
+            name, args = self.intervention(item)
+            values = [self.entities[a][0] for a in args] if args is not None else None
+            for rid, (origin, terms) in self.compiled_rules.items():
+                if name != origin:
+                    continue
+                if args is None:
+                    records.append([0, rid])
+                    continue
+                if all(var or index == value for (var, index), value in zip(terms, values)):
+                    binding = sorted((index, value) for (var, index), value in zip(terms, values) if var)
+                    records.append([3, rid, [value for _, value in binding]])
+        return unique(records)
+
+    def rule(self, name, params, body, is_template):
+        self.unused(name)
+        env, binders = self.parameter_env(params, is_template)
+
+        origin = None
+        if body.startswith("when "):
+            pieces = body[5:].split(" -> ")
+            require(len(pieces) == 2, "expected when conditions -> effects")
+            guards, writes = (calls(part) for part in pieces)
+        else:
+            require(not is_template and body.startswith("= "), "expected a rule body")
+            application, more_writes, extra_writes = body[2:].partition(" also ")
+            invocation, separator, extra = application.partition(" when ")
+            origin, args = call(invocation)
+            require(origin in self.templates, f"unknown template {origin}")
+            formal, source_guards, source_writes = self.templates[origin]
+            self.terms(args, formal.values(), env)
+            substitutions = dict(zip(formal, args))
+
+            def expand(instructions):
+                expanded = []
+                for op, operands in instructions:
+                    if op in ("is", "set"):
+                        actual = list(operands)
+                        if len(actual) == 3:
+                            actual[1] = substitutions.get(actual[1], actual[1])
+                    else:
+                        actual = [substitutions.get(arg, arg) for arg in operands]
+                    expanded.append((op, actual))
+                return expanded
+
+            guards = expand(source_guards) + (calls(extra) if separator else [])
+            writes = expand(source_writes) + (calls(extra_writes) if more_writes else [])
+        conditions = [g for op, args in guards for g in self.instructions(op, args, env, mechanism=not is_template)]
+        effects = [e for op, args in writes for e in self.instructions(op, args, env, True, mechanism=not is_template)]
+        if is_template:
+            self.templates[name] = (params, guards, writes)
+        else:
+            rid = len(self.rules) + 1
+            self.rules[name] = (template(rid, binders, unique(conditions), unique(effects)), origin)
+            self.rule_parameters[name] = list(params)
+            entity_ops = [op for op in conditions if op[0] not in (0, 7)] + [op for op in effects if op[0] in (1, 2)]
+            used = {i for op in entity_ops
+                    for var, i in (op[1:] if op[0] in (4, 9) else op[-1]) if var}
+            for i, arg in enumerate(params):
+                if i not in used:
+                    self.diagnostics.append(f"rule {name}: unused parameter {arg}")
+
+    def statement(self, line):
+        if match := re.fullmatch(rf"model ({NAME})", line):
+            require(not self.name, "duplicate model")
+            self.name = match[1]
+        elif line == "use occupancy":
+            self.imports_occupancy = True
+            self.read((LIBRARY / "occupancy.mol").read_text(encoding="utf-8"), "occupancy.mol")
+        elif match := re.fullmatch(rf"(entities|actors|sites) ({NAME})\s*=\s*(.+)", line):
+            kind = {"entities": "entity", "actors": "actor", "sites": "site"}[match[1]]
+            group, members = match[2], names(match[3])
+            self.unused(group)
+            self.groups[group] = (3 + len(self.groups), kind, members)
+            for member in members:
+                self.entity(member, kind)
+        elif match := re.fullmatch(rf"track ({NAME})\s*=\s*(.+)", line):
+            track, sites = match[1], names(match[2])
+            self.entity(track, "track")
+            self.terms(sites, ["site"] * len(sites), {})
+            used = {s for path in self.tracks.values() for s in path}
+            require(len(set(sites)) == len(sites) and used.isdisjoint(sites), "repeated track site")
+            self.tracks[track] = sites
+        elif line.startswith(("static ", "dynamic ")):
+            mode, signature = line.split(" ", 1)
+            signature, *constraints = re.split(r"\s+key(?=\()", signature)
+            name, groups = call(signature)
+            self.unused(name)
+            require(name not in BUILTIN_CALLS, f"reserved predicate name {name}")
+            if mode == "static":
+                require(len(groups) == 2 and not constraints, f"static relation {name} expects two groups and no keys")
+            for group in groups:
+                require(group in self.groups, f"unknown group {group}")
+            rid, = self.allocate_relations(1)
+            self.relations[name] = (rid, groups)
+            if mode == "dynamic":
+                keys = []
+                for constraint in constraints:
+                    require(re.fullmatch(r"\(\s*\d+(?:\s*,\s*\d+)*\s*\)", constraint), "expected key(1) or key(1,2)")
+                    positions = [int(i) - 1 for i in constraint[1:-1].split(",")]
+                    require(len(set(positions)) == len(positions) and all(0 <= i < len(groups) for i in positions),
+                            f"invalid key positions for {name}")
+                    keys.append(sorted(positions))
+                self.dynamic_keys[name] = unique(keys)
+        elif line.startswith("fact "):
+            for op, args in calls(line[5:]):
+                require(op in self.relations and op not in self.dynamic_keys, f"fact expects a declared static relation, got {op}")
+                guard, = self.instructions(op, args, {})
+                _, rid, terms = guard
+                self.static_facts.add((rid, tuple(entity for _, entity in terms)))
+        elif match := re.fullmatch(rf"counter ({NAME}) of ({NAME}) unit ({NAME}) max (\d+)( readonly)?", line):
+            name, owner, unit, maximum, readonly = match.groups()
+            self.unused(name)
+            require(owner in self.entities, f"unknown counter owner {owner}")
+            self.counters[name] = Counter(len(self.counters) + 1, self.entities[owner][0], unit, natural(maximum), bool(readonly))
+        elif match := re.fullmatch(rf"state ({NAME}) of ({NAME})\s*=\s*(.+)", line):
+            name, owner, values = match[1], match[2], names(match[3])
+            self.unused(name)
+            require(len(set(values)) == len(values), "duplicate state value")
+            if owner in self.groups:
+                markers = self.allocate_relations(max(1, len(values) - 1))
+                self.fields[name] = StateField(owner, values, markers)
+            else:
+                require(owner in self.entities, f"unknown state owner {owner}")
+                self.slots[name] = (len(self.slots) + 1, owner, values)
+        elif line.startswith("initial "):
+            raw = line[8:]
+            if raw.startswith("case "):
+                start = Initial()
+                self.alternatives.append(start)
+                if raw[5:] != "default":
+                    self.read_initial(raw[5:], start)
+            else:
+                self.read_initial(raw, self.initial)
+        elif match := re.fullmatch(rf"(template|rule) ({NAME})(?:\(([^()]*)\))? (.+)", line):
+            self.rule(match[2], parameters(match[3]), match[4], match[1] == "template")
+        elif match := re.fullmatch(rf"query (?:(any|each) )?({NAME})(?:\(([^()]*)\))?\s*=\s*(.+)", line):
+            quantifier, name, params, body = match.groups()
+            self.query_quantifiers[name] = int(quantifier == "each")
+            self.unused(name)
+            goal, sep, interventions = body.partition(" without ")
+            target, conditions = self.target(name, params, goal)
+            disabled = []
+            for item in re.split(r",(?![^()]*\))", interventions) if sep else ():
+                rule, args = self.intervention(item)
+                disabled.append(rule if args is None else f"{rule}({', '.join(args)})")
+            self.queries[name] = (target, sorted(set(disabled)))
+            self.query_conditions[name] = conditions
+        elif match := re.fullmatch(rf"invariant ({NAME})(?:\(([^()]*)\))?\s*=\s*not\s*\((.+)\)", line):
+            name, params, goal = match.groups()
+            self.unused(name)
+            self.invariants[name], _ = self.target(name, params, goal)
+        elif match := re.fullmatch(rf"expect (reachable|unreachable) ({NAME})", line):
+            verdict, query = match.groups()
+            require(query in self.queries, f"unknown query {query}")
+            require(query not in self.expectations, f"duplicate expectation for {query}")
+            self.expectations[query] = verdict
+        elif match := re.fullmatch(rf"source ({NAME})\s*=\s*(.+)", line):
+            name, metadata = match.groups()
+            self.unused(name)
+            self.sources[name] = source_record(len(self.sources) + 2, metadata)
+        elif match := re.fullmatch(rf"claim ({NAME}) ({NAME}) ({NAME}) (rule|fact|entity) (.+)", line):
+            source, kind, stance, category, value = match.groups()
+            require(source in self.sources, f"unknown source {source}")
+            require(kind in KINDS and stance in STANCES, "unknown evidence kind or stance")
+            if category == "rule":
+                require(value in self.rules, f"unknown claim rule {value}")
+                target = ("rule", value)
+            elif category == "entity":
+                require(value in self.entities, f"unknown claim entity {value}")
+                target = [0, self.entities[value][0]]
+            else:
+                op, args = call(value)
+                require(op in self.relations or op == "bound", f"unknown claim relation {op}")
+                guard, = self.instructions(op, args, {})
+                target = [2, guard[1], [i for _, i in guard[2]]]
+            claim = (source, kind, stance, target)
+            if claim not in self.citations:
+                self.citations.append(claim)
+        elif line.startswith("project "):
+            raise ValueError("select the view in the scene or with 'check --contacts QUERY'")
+        else:
+            raise ValueError("unrecognized declaration")
+
+    def read_initial(self, raw, start):
+        for item in raw.split("&"):
+            if match := re.fullmatch(rf"({NAME})\s*=\s*(\d+)", item.strip()):
+                name, amount = match.groups()
+                require(name in self.counters, f"unknown counter {name}")
+                value = natural(amount)
+                require(value <= self.counters[name].maximum, f"initial count exceeds maximum for {name}")
+                require(start.counts.setdefault(name, value) == value, f"conflicting initial count for {name}")
+                continue
+            op, args = expression(item)
+            if op in self.dynamic_keys:
+                guard, = self.instructions(op, args, {})
+                start.facts.append([guard[1], [value for _, value in guard[2]]])
+                continue
+            if op == "is":
+                name = args[0]
+                if name in self.fields:
+                    _, term, value = self.field_value(args, {})
+                    owner = term[1]
+                else:
+                    condition, = self.instructions(op, args, {})
+                    value = condition[2]
+                    owner = self.entities[self.slots[name][1]][0]
+                previous = start.values.setdefault((name, owner), value)
+                require(previous == value, f"conflicting initial values for {name} on {owner}")
+                continue
+            require(op == "bound", "expected an initial state value, counter assignment or dynamic fact")
+            condition, = self.instructions(op, args, {}, mechanism=True)
+            who, where = condition[2]
+            fact = [CONTACT, [who[1], where[1]]]
+            require(all(pair[0] != who[1] and pair[1] != where[1] for rel, pair in start.facts if rel == CONTACT),
+                    f"initial occupancy conflict at {', '.join(args)}")
+            start.facts.append(fact)
+
+    def initial_states(self):
+        states = []
+        for case in self.alternatives or [Initial()]:
+            values = self.initial.values | case.values
+            counts = self.initial.counts | case.counts
+            facts = self.initial.facts + case.facts
+            for (name, owner), value in values.items():
+                if value and name in self.fields:
+                    facts.append([self.fields[name].relations[value - 1], [owner]])
+            slots = [values.get((name, self.entities[owner][0]), 0) for name, (_, owner, _) in self.slots.items()]
+            states.append([slots, unique(facts), [counts.get(name, 0) for name in self.counters]])
+        return unique(states)
+
+    def read(self, source, filename):
+        for number, raw in enumerate(source.splitlines(), 1):
+            line = raw.strip() if raw.lstrip().startswith("source ") else raw.partition("#")[0].strip()
+            if line:
+                try:
+                    self.statement(line)
+                except ValueError as error:
+                    raise ValueError(f"{filename}:{number}: {error}") from None
+
+    def package(self):
+        require(self.name and self.entities, "model and at least one entity required")
+        def ids(members):
+            return [self.entities[member][0] for member in members]
+
+        sorts, relations = [], []
+        roles = {kind for _, kind in self.entities.values()}
+        if self.uses_occupancy or (self.imports_occupancy and {"actor", "site"} <= roles):
+            for sort_id, kind in ((ALL_ACTORS, "actor"), (ALL_SITES, "site")):
+                members = [i for i, role in self.entities.values() if role == kind]
+                require(members, f"occupancy requires at least one {kind}")
+                sorts.append([sort_id, members])
+            relations.append([CONTACT, [ALL_ACTORS, ALL_SITES], 1, [[0], [1]]])
+        sorts.extend([i, sorted(ids(members))] for i, _, members in self.groups.values())
+        tracks = [[self.entities[t][0], ids(sites)] for t, sites in self.tracks.items()]
+        records, self.compiled_rules = lower_rules(self.rules, {i: set(s) for i, s in sorts}, tracks)
+        for f in self.fields.values():
+            sort_id = self.groups[f.group][0]
+            relations.extend([rid, [sort_id], 1, []] for rid in f.relations)
+        relations.extend([rid, [self.groups[g][0] for g in groups], int(name in self.dynamic_keys), self.dynamic_keys.get(name, [])]
+                         for name, (rid, groups) in self.relations.items())
+        counters = [[c.id, c.owner, c.unit, c.maximum, int(c.readonly)] for c in self.counters.values()]
+        core = skel(ids(self.entities), sorts, sorted(relations), counter=counters, static=self.static_facts,
+                    tracks=tracks, templates=records)
+        core[7][1] = self.initial_states()
+        core[0][0] = [[i, 0 if kind in ("entity", "actor") else 3, name]
+                      for name, (i, kind) in self.entities.items()]
+        for name, (slot, owner, values) in self.slots.items():
+            core[0][1].append([slot, 0, list(range(len(values)))])
+            core[0][2].append([slot, self.entities[owner][0], name, slot, 0])
+        core[0][3] = [[1, 0, self.name, "author-declared mechanism assumption", []]]
+        sources = [symbol_source(self.name, self.symbols())]
+        claims = [[r[1], 1, 1, [1, r[1]], 0] for r in core[8]]
+        sources.extend(self.sources.values())
+        lower_evidence(self, core, claims)
+        package = model04(core, sources=sources, claims=claims)
+        checked, _, _ = assemble(package, {})
+        return package, Engine(checked)
+
+    def symbols(self):
+        variants = {name: [] for name in self.rules}
+        for rid, (name, terms) in self.compiled_rules.items():
+            identity = [V(i) for i in range(len(self.rule_parameters[name]))]
+            variants[name].append([rid] if terms == identity else [rid, terms])
+        symbols = {
+            "version": 1,
+            "groups": [[i, name, kind] for name, (i, kind, _) in self.groups.items()],
+            "slots": [[slot, name, values] for name, (slot, _, values) in self.slots.items()],
+            "fields": [[name, self.groups[f.group][0], f.values, f.relations] for name, f in self.fields.items()],
+            "rules": [[name, self.rule_parameters[name], variants[name]] for name in self.rules],
+        }
+        if self.relations:
+            symbols["version"] = 2
+            symbols["relations"] = [[rid, name, [self.groups[g][0] for g in groups]]
+                                    for name, (rid, groups) in self.relations.items()]
+        if self.counters:
+            symbols["version"] = 3
+            symbols.setdefault("relations", [])
+            symbols["counters"] = [[counter.id, name] for name, counter in self.counters.items()]
+        return symbols
+
+
+def compile_file(path):
+    path = Path(path)
+    model = AuthorModel()
+    model.read(path.read_text(encoding="utf-8"), path)
+    package, engine = model.package()
+    return model, package, engine

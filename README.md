@@ -18,11 +18,35 @@
 
 ### 快速开始
 
-需要 Python 3.9 或更高版本。参考实现只使用 Python 标准库。
+用 `.mol` 描述模型中的实体、事实、规则和要检验的问题。编译器生成 MolIR，求解器搜索可达状态，验证器复核见证或不可达证明。运行以下命令需要 Python 3.9 或更高版本，只使用标准库。
 
 ```sh
 git clone https://github.com/Waylon524/Molish.git
 cd Molish
+python3 engine/molish.py check examples/author/receptor-ligand.mol
+```
+
+在这个模型中，R1 和 R2 都能识别 L2，初态只有 L1 在场。下面两个查询来自示例文件。
+
+```mol
+query shared_ligand(l: Ligand) = recognizes(R1, l) & recognizes(R2, l)
+query block_pair = is(Activity, R1, active) without activate(R1, L1)
+```
+
+第一个查询返回 `l=L2`。第二个只阻断 R1–L1 这一对，结果为 `NO`。在模型中追加 `initial is(Availability, L2, present)`，同一查询会得到 `activate(R1, L2)` 的一步见证。[作者指南](author/README.md) · [网站介绍](https://molstage.com/molish)
+
+| 想核查的问题 | 可运行的模型 |
+| --- | --- |
+| 哪两个不同的复合体共享一个亚基？ | [类型变量与实体身份](examples/author/complex-subunit.mol) |
+| 一个亚基能否同时加入两个复合体？哪些来源支持或反对同一事实？ | [动态关系、唯一键与证据](examples/author/reversible-assembly.mol) |
+| 从任一初态或每个初态都能到达目标吗？资源总量是否守恒？ | [带单位的计数与多初态](examples/author/resource-pool.mol) |
+| 怎样把已经核查的接触变化投影到动画中？ | [32 站步进模型](examples/author/kinesin-32.mol) · [共享播放器](replay/) |
+
+`check -o report.json` 保存模型、查询、证书和命名绑定。返回 `UNKNOWN` 表示当前预算不足以判定。要单独导出模型，可运行 `python3 engine/molish.py compile examples/author/receptor-ligand.mol -o receptor.cbor`。
+
+#### 重放酶促示例
+
+```sh
 python3 engine/export_enzyme.py enzyme-trace.json
 ```
 
@@ -64,7 +88,7 @@ python3 engine/export_enzyme.py --source my-enzyme.json my-trace.json
 
 ### 验证与贡献
 
-在仓库根目录运行以下命令，核查 0.3 与 0.4 规范的验收用例、酶促示例的回归测试，以及默认轨迹能否逐字节重建。
+在仓库根目录运行以下命令，核查 0.3 与 0.4 规范、作者语言和酶促示例，并逐字节重建默认轨迹。
 
 ```sh
 python3 engine/verify03.py
@@ -83,11 +107,35 @@ python3 engine/export_enzyme.py | cmp - engine/enzyme-trace.json
 
 ### Quick start
 
-Use Python 3.9 or later. The reference implementation uses only the Python standard library.
+Write entities, facts, rules and questions in a `.mol` file. The compiler produces MolIR, the solver searches reachable states, and the verifier checks the witness or proof of unreachability. The CLI uses Python 3.9 or later and the standard library.
 
 ```sh
 git clone https://github.com/Waylon524/Molish.git
 cd Molish
+python3 engine/molish.py check examples/author/receptor-ligand.mol
+```
+
+In this model, both R1 and R2 recognize L2. Only L1 is initially present. Try these two queries from the file.
+
+```mol
+query shared_ligand(l: Ligand) = recognizes(R1, l) & recognizes(R2, l)
+query block_pair = is(Activity, R1, active) without activate(R1, L1)
+```
+
+The first returns `l=L2`. The second blocks the R1–L1 activation event and returns `NO`. Add `initial is(Availability, L2, present)` to the model and the same query returns a one-step witness through `activate(R1, L2)`. [Author guide (Chinese)](author/README.md) · [Website introduction](https://molstage.com/en/molish)
+
+| Question | Runnable model |
+| --- | --- |
+| Which two distinct complexes share a subunit? | [Typed variables and entity identity](examples/author/complex-subunit.mol) |
+| Can a subunit join two complexes at once? Which sources support or oppose a fact? | [Dynamic relations, unique keys and evidence](examples/author/reversible-assembly.mol) |
+| Is a target reachable from any or from every initial state? Is the total conserved? | [Unit-checked counters and multiple initial states](examples/author/resource-pool.mol) |
+| How can a verified contact trace drive an animation? | [32-station kinesin model](examples/author/kinesin-32.mol) · [Shared player](replay/) |
+
+Use `check -o report.json` to save the model, query, proof and named bindings. An `UNKNOWN` result means that the search budget was insufficient. To export just the model, run `python3 engine/molish.py compile examples/author/receptor-ligand.mol -o receptor.cbor`.
+
+#### Replay the enzyme example
+
+```sh
 python3 engine/export_enzyme.py enzyme-trace.json
 ```
 
@@ -129,7 +177,7 @@ Version 0.4 is a draft built on the 0.3 finite-state semantics. The Python refer
 
 ### Verification and contributions
 
-Run these commands from the repository root to check the 0.3 and 0.4 conformance cases, run the enzyme regression tests, and reproduce the default trace byte for byte.
+Run these commands from the repository root to check the 0.3 and 0.4 conformance cases, test the author language and the enzyme example, and reproduce the default trace byte for byte.
 
 ```sh
 python3 engine/verify03.py

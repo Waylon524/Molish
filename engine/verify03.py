@@ -1,6 +1,6 @@
 """Run the published Molish 0.3 conformance fixtures against the shared engine."""
 
-from collections import deque
+from solver03 import bounded
 from hashlib import sha256
 import json
 
@@ -106,54 +106,6 @@ for i,s in enumerate(eb.start):
     ck(f"mutant has a one-step conservation counterexample, initial {i+1}",ids(eb.explore(s,fault))==[40] and e.explore(e.start[i],fault) is None)
 wrong=cm.copy();wrong[8]=[template(50,[],[],[eff(3,0,one)])]
 ck("incompatible units rejected",failed(lambda:Engine(wrong),"counter effect"))
-
-def bounded(e,q,target,limits,forbid=()):
-    used=[0,0,0,0]; cases=[]
-    def spend(i,n=1):
-        if used[i]+n>limits[i]:return False
-        used[i]+=n;return True
-    def done(stop):
-        all_covered=len(cases)==len(e.start)
-        values={c[1] for c in cases}
-        if (q==0 and 0 in values) or (q==1 and all_covered and values=={0}): out=0
-        elif (q==1 and 1 in values) or (q==0 and all_covered and values=={1}): out=1
-        else: out=2
-        return [out,int(all_covered),stop,cases]
-    def match(s):
-        for b in e.domain_bindings(target[0]):
-            if not spend(2):return 4,None
-            if e.guards(s,target[1],b):return 0,list(b)
-        return 0,None
-    for start in e.start:
-        if not spend(0):return done(2)
-        if not spend(1):return done(3)
-        seen={start}; queue=deque()
-        stop,b=match(start)
-        if stop:return done(stop)
-        proof=[[],b] if b is not None else None
-        if proof is None:queue.append((start,[]))
-        while queue and proof is None:
-            s,path=queue.popleft()
-            for r,(bs,_,_) in sorted(e.rules.items()):
-                for b in e.domain_bindings(bs):
-                    if not spend(2):return done(4)
-                    nxt=e.step(s,r,b,forbid)
-                    if not nxt or nxt[0] in seen:continue
-                    if not spend(1):return done(3)
-                    end,delta=nxt
-                    seen.add(end); history=path+[[r,list(b),delta]]
-                    stop,target_binding=match(end)
-                    if stop:return done(stop)
-                    if target_binding is not None:
-                        proof=[history,target_binding];break
-                    queue.append((end,history))
-                if proof is not None:break
-        case=[start,0,proof] if proof is not None else [start,1,sorted(seen)]
-        if not spend(3,len(cbor(case))):return done(5)
-        cases.append(case)
-        if len(cases)==len(e.start):return done(0)
-        if case[1]==q:return done(1)
-    raise AssertionError("empty initial set")
 
 always_fails=Engine(skel([1],sorts=[[1,[1]]],initial=[([],[])]))
 never=[[1],[[9,V(0),C(1)]]]

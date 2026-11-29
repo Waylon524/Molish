@@ -1,0 +1,23 @@
+{
+  "title": "酶的竞争性抑制",
+  "scope": "单个活性位点 · 可逆抑制剂 · 单次催化",
+  "accent": "#d69a64",
+  "queries": {
+    "recovery": "抑制剂占位后，产物能否释放？",
+    "competition": "两种配体能否同时占位？",
+    "locked": "禁止抑制剂解离后，底物能否结合？",
+    "no_catalysis": "禁用催化后，能否形成产物？"
+  },
+  "sites": {"ActiveSite": {"pos": [0, 0.46, 0], "label": "活性位点"}},
+  "actors": {
+    "Substrate": {"label": "底物", "color": "#eab47c", "home": [-3.3, 1.5, 0],
+      "stateLooks": {"Form": {"product": {"label": "产物", "color": "#7ad5aa", "home": [3.3, 1.5, 0]}}}},
+    "Inhibitor": {"label": "抑制剂", "color": "#b5a8f2", "home": [3.1, 2.8, -0.2]}
+  },
+  "geometry": [
+    {"center": [-1.02, -0.38, 0], "scale": [1.1, 0.88, 1.08], "color": "#477e87"},
+    {"center": [1.0, -0.30, 0], "scale": [1.04, 0.99, 1.08], "color": "#578f91"},
+    {"center": [0, -0.80, 0.06], "scale": [1.5, 0.70, 1.05], "color": "#4c868c"}
+  ],
+  "captions": {"release_inhibitor": "抑制剂解离", "bind_inhibitor": "抑制剂结合", "bind_substrate": "底物结合", "catalyze": "结合的底物转化为产物", "release_product": "产物释放"}
+}

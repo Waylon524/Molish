@@ -1,0 +1,3 @@
+# One actor per site and one site per actor. Both keys are structural MolIR constraints.
+template bind(who: actor, where: site) when detached(who) & vacant(where) -> occupy(who, where)
+template release(who: actor, where: site) when bound(who, where) -> vacate(who, where)

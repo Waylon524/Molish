@@ -1,0 +1,26 @@
+# A missing annotated subunit flags each complex that requires it.
+model ComplexSubunit
+entities Complex = C1, C2
+entities Subunit = Alpha, Beta, Shared
+static has_part(Complex, Subunit)
+fact has_part(C1, Alpha) & has_part(C2, Beta)
+fact has_part(C1, Shared) & has_part(C2, Shared)
+state Presence of Subunit = present, missing
+state Assessment of Complex = unchecked, affected
+initial is(Presence, Alpha, missing)
+
+rule flag(c: Complex, s: Subunit) when has_part(c, s) & is(Presence, s, missing) & is(Assessment, c, unchecked) -> set(Assessment, c, affected)
+
+query shared_subunit(a: Complex, b: Complex, s: Subunit) = has_part(a, s) & has_part(b, s) & a != b
+query affected_member(c: Complex, s: Subunit) = has_part(c, s) & is(Presence, s, missing) & is(Assessment, c, affected)
+query without_flag(c: Complex, s: Subunit) = has_part(c, s) & is(Presence, s, missing) & is(Assessment, c, affected) without flag
+invariant at_most_one_affected(a: Complex, b: Complex) = not (a != b & is(Assessment, a, affected) & is(Assessment, b, affected))
+query unlisted_part = has_part(C2, Alpha)
+query c1_affected = is(Assessment, C1, affected)
+query c2_affected = is(Assessment, C2, affected)
+expect reachable shared_subunit
+expect reachable affected_member
+expect unreachable without_flag
+expect unreachable unlisted_part
+expect reachable c1_affected
+expect unreachable c2_affected

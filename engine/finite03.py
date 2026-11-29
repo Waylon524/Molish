@@ -1,4 +1,5 @@
 from collections import deque
+from functools import cached_property
 from itertools import product
 
 def head(kind,n):
@@ -194,6 +195,15 @@ class Engine:
             else:raise ValueError("operation")
         return True
     def domain_bindings(self,sorts):return product(*(sorted(self.sort[t]) for t in sorts))
+    @cached_property
+    def static_by_relation(self):
+        rows = {}
+        for relation, args in self.static:
+            rows.setdefault(relation, []).append(args)
+        return rows
+
+    def binding_in_domain(self, sorts, binding):
+        return len(binding) == len(sorts) and all(value in self.sort[s] for s, value in zip(sorts, binding))
     def valid(self,s):
         if len(s[0]) != len(self.slots) or any(
             value not in slot[0] for value, slot in zip(s[0], self.slots.values())
@@ -218,7 +228,7 @@ class Engine:
         return True
     def step(self,s,rid,b,forbid=()):
         sorts,g,es=self.rules[rid]
-        if len(sorts)!=len(b) or any(x not in self.sort[t] for x,t in zip(b,sorts)):return
+        if not self.binding_in_domain(sorts, b):return
         if [0,rid] in forbid or [3,rid,list(b)] in forbid or not self.guards(s,g,b):return
         before=set(s[1]);add=set();remove=set();counts=list(s[2]);updated=set()
         slot_updates = {}

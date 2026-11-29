@@ -1,0 +1,13 @@
+model ProteinActivation
+entities Protein = P
+state Form of P = precursor, processed
+state Activity of P = inactive, active
+
+rule process when is(Form, precursor) -> set(Form, processed)
+rule activate when is(Form, processed) & is(Activity, inactive) -> set(Activity, active)
+
+query activation = is(Activity, active)
+query without_processing = is(Activity, active) without process
+expect reachable activation
+expect unreachable without_processing
+invariant inactive_precursor = not (is(Form, precursor) & is(Activity, active))

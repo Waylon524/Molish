@@ -5,7 +5,7 @@ from finite03 import Engine, cbor, make_state
 def pack(kind,body,v=4):return cbor(["Molish",0,v,kind,body])
 def dg(x):return sha256(x).digest()
 
-def parse(blob,kind,v=4):
+def decode_cbor(blob):
     pos=0
     def dec(depth=0):
         nonlocal pos
@@ -22,7 +22,12 @@ def parse(blob,kind,v=4):
         b=blob[pos:pos+n];pos+=n
         return b if m==2 else b.decode("utf-8")
     a=dec()
-    if pos!=len(blob) or not isinstance(a, list) or len(a)!=5 or a[:4]!=["Molish",0,v,kind]:
+    if pos!=len(blob):raise ValueError("ENVELOPE")
+    return a
+
+def parse(blob,kind,v=4):
+    a=decode_cbor(blob)
+    if not isinstance(a, list) or len(a)!=5 or a[:4]!=["Molish",0,v,kind]:
         raise ValueError("ENVELOPE")
     return a[4]
 
@@ -119,6 +124,10 @@ def result_case(m, q, r, wanted):
     return qq, parsed[2], cases[0]
 
 def get_case(m,q,r,wanted):
+    states, events, verdict, _ = replay_witness(m, q, r, wanted)
+    return states, events, verdict
+
+def replay_witness(m,q,r,wanted):
     qq, verdict, (start, kind, proof) = result_case(m, q, r, wanted)
     if kind != 0:
         raise ValueError("NO_WITNESS")
@@ -131,9 +140,9 @@ def get_case(m,q,r,wanted):
         nxt=eng.step(s,rule,b,qq[3])
         if nxt is None or nxt[1]!=delta:raise ValueError("TRACE")
         s=nxt[0];states.append(s)
-    if tuple(goalbind) not in eng.domain_bindings(qq[2][0]) or not eng.guards(s,qq[2][1],goalbind):
+    if not eng.binding_in_domain(qq[2][0],goalbind) or not eng.guards(s,qq[2][1],goalbind):
         raise ValueError("GOAL")
-    return states,events,verdict
+    return states, events, verdict, goalbind
 
 def verify_closure(model, query, result, case_id):
     query_body, _, (initial, kind, proof) = result_case(model, query, result, case_id)
@@ -187,7 +196,7 @@ def snapshot(m,q,r,case,step):
     c=parse(parse(m,0)[0],0,3)
     return pack(5,[dg(m),dg(q),dg(r),case,step,c[6],states[step],claim_ids(m,states[0])])
 
-def project(fine,fq,fr,coarse,cq,cert):
+def project(fine,fq,fr,coarse,cq,cert,*,target_binding=None):
     fb,cb,(slots,counters,facts),mapping=parse(cert,6)
     if fb[:3]!=list(map(dg,[fine,fq,fr])) or cb!=list(map(dg,[coarse,cq])):raise ValueError("PROJECTION_BINDING")
     fs,events,_=get_case(fine,fq,fr,fb[3])
@@ -228,7 +237,12 @@ def project(fine,fq,fr,coarse,cq,cert):
         nxt=ce.step(c,r0,b0,qt[3])
         if nxt is None or nxt[0]!=t:raise ValueError("COARSE_STEP")
         c=t;out.append([r0,b0,nxt[1]])
-    b=next((b for b in ce.domain_bindings(qt[2][0]) if ce.guards(c,qt[2][1],b)),None)
+    if target_binding is None:
+        b=next((b for b in ce.domain_bindings(qt[2][0]) if ce.guards(c,qt[2][1],b)),None)
+    else:
+        b = target_binding
+        if not ce.binding_in_domain(qt[2][0], b) or not ce.guards(c, qt[2][1], b):
+            raise ValueError("COARSE_GOAL")
     if b is None:raise ValueError("COARSE_GOAL")
     return c,out,b
 

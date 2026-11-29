@@ -1,0 +1,22 @@
+# Symbolic teaching model. The two sources below are fictional provenance fixtures.
+model Assembly
+entities Subunit = Alpha, Beta
+entities Complex = C1, C2
+static compatible(Subunit, Complex)
+fact compatible(Alpha, C1) & compatible(Alpha, C2) & compatible(Beta, C1)
+dynamic member(Subunit, Complex) key(1)
+initial member(Alpha, C1)
+rule recruit(s: Subunit, c: Complex) when compatible(s, c) & not member(s, c) -> add member(s, c)
+rule release(s: Subunit, c: Complex) when member(s, c) -> remove member(s, c)
+
+source Notes = human "Molish examples" "assembly notes" "1" "urn:molish:example:notes"
+source Review = human "Molish examples" "alternative assessment" "1" "urn:molish:example:review"
+claim Notes assumption supports fact compatible(Alpha, C2)
+claim Review assumption opposes fact compatible(Alpha, C2)
+claim Notes assumption supports rule release
+
+query transfer = member(Alpha, C2)
+query held = member(Alpha, C2) without release(Alpha, C1)
+invariant unique_complex(s: Subunit, a: Complex, b: Complex) = not (member(s, a) & member(s, b) & a != b)
+expect reachable transfer
+expect unreachable held

@@ -1,0 +1,17 @@
+model ResourcePool
+entities Compartment = Pool
+counter Free of Pool unit molecule max 2
+counter Incorporated of Pool unit molecule max 2
+counter Cost of Pool unit molecule max 1 readonly
+initial Cost = 1
+initial case Free = 1 & Incorporated = 1
+initial case Free = 2 & Incorporated = 0
+
+rule incorporate when Free >= Cost -> decrease Free by Cost & increase Incorporated by Cost
+query any full_somewhere = Free == 2
+query each full_everywhere = Free == 2
+query each complete = Incorporated == 2
+invariant conserved = not (Free + Incorporated != 2)
+expect reachable full_somewhere
+expect unreachable full_everywhere
+expect reachable complete

@@ -1,0 +1,17 @@
+model CompetitiveInhibition
+use occupancy
+actors Ligand = Substrate, Inhibitor
+sites Pocket = ActiveSite
+state Form of Substrate = raw, product
+initial bound(Inhibitor, ActiveSite)
+
+rule bind_substrate = bind(Substrate, ActiveSite) when is(Form, raw)
+rule bind_inhibitor = bind(Inhibitor, ActiveSite)
+rule release_inhibitor = release(Inhibitor, ActiveSite)
+rule catalyze when bound(Substrate, ActiveSite) & is(Form, raw) -> set(Form, product)
+rule release_product = release(Substrate, ActiveSite) when is(Form, product)
+
+query recovery = is(Form, product) & detached(Substrate)
+query competition = bound(Inhibitor, ActiveSite) & bound(Substrate, ActiveSite)
+query locked = bound(Substrate, ActiveSite) without release_inhibitor
+query no_catalysis = is(Form, product) without catalyze
