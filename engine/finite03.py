@@ -35,6 +35,19 @@ def skel(entities,sorts=(),relations=(),counter=(),tracks=(),ranges=(),static=()
             [1,[[[],sorted(facts),counts] for facts,counts in initial]],list(templates)]
 def make_state(x):return (tuple(x[0]),tuple((r,tuple(args)) for r,args in x[1]),tuple(x[2]))
 
+def match_terms(terms, values, domains):
+    """Return the parameter assignments implied by one typed, concrete tuple."""
+    if len(terms) != len(values):
+        return None
+    fixed = {}
+    for (kind, index), value in zip(terms, values):
+        if kind == 1:
+            if value not in domains[index] or fixed.setdefault(index, value) != value:
+                return None
+        elif index != value:
+            return None
+    return fixed
+
 class Engine:
     def __init__(self,m):
         self.m=m

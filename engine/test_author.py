@@ -65,8 +65,12 @@ class AuthorTests(unittest.TestCase):
 
     def test_budget_and_rejected_proof_edits(self):
         _, partial = run(example("kinesin"), 1)
-        self.assertTrue(all(q["verdict"] == "UNKNOWN" and q["stop"] == "check limit"
-                            and "closureSize" not in q for q in partial["queries"].values()))
+        for name in ("two_steps", "lost_contact"):
+            row = partial["queries"][name]
+            self.assertEqual((row["verdict"], row["stop"]), ("UNKNOWN", "check limit"))
+        for name in ("no_landing", "backwards"):
+            self.assertEqual(partial["queries"][name]["verdict"], "NO")
+            self.assertIn("unwrittenCondition", partial["queries"][name])
         _, report = run(example("kinesin"))
         package, case = bytes.fromhex(report["modelCbor"]), bytes.fromhex(report["caseId"])
         for name, verify in (("two_steps", get_case), ("lost_contact", verify_closure)):

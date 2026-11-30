@@ -11,6 +11,66 @@ from test_author_properties import EXAMPLES, compile_text
 
 
 class AuthorTargetTests(unittest.TestCase):
+    def test_bindings_stay_at_the_verified_endpoint(self):
+        source = (EXAMPLES / "receptor-occupancy.mol").read_text() + """
+query after_r2(r: Receptor) = binds(R2,L2) & none binds(r,_)
+query after_r3(r: Receptor) = binds(R3,L2) & none binds(r,_)
+"""
+        compiled = compile_text(source)
+        targets = ["free_receptor", "free_ligand", "after_r2", "after_r3", "second_pair"]
+        plain = check_queries(*compiled)
+        listed = check_queries(*compiled, binding_targets=targets, binding_budget=3)
+        self.assertEqual(plain["modelCbor"], listed["modelCbor"])
+        for name in targets:
+            enriched = listed["queries"][name]
+            self.assertEqual({k: v for k, v in enriched.items() if k != "bindingsAtEnd"}, plain["queries"][name])
+            info = enriched["bindingsAtEnd"]
+            self.assertTrue(info["complete"])
+            self.assertEqual(info["caseId"], listed["caseId"])
+        def endpoint(name):
+            return listed["queries"][name]["bindingsAtEnd"]
+        self.assertEqual(endpoint("free_receptor")["matches"], [{"r": "R2"}, {"r": "R3"}])
+        self.assertEqual(endpoint("free_ligand")["matches"], [{"l": "L2"}, {"l": "L3"}])
+        self.assertEqual(endpoint("free_ligand")["stateDigest"], listed["caseId"])
+        for name, free in [("after_r2", "R3"), ("after_r3", "R2")]:
+            self.assertEqual(endpoint(name)["matches"], [{"r": free}])
+            self.assertEqual(endpoint(name)["step"], 1)
+        self.assertNotEqual(endpoint("after_r2")["stateDigest"], endpoint("after_r3")["stateDigest"])
+        self.assertEqual(endpoint("second_pair")["matches"], [{}])
+        for budget, matches in [(1, []), (2, [{"r": "R2"}])]:
+            limited = check_queries(*compiled, binding_targets=["free_receptor"], binding_budget=budget)["queries"]["free_receptor"]
+            self.assertEqual(limited["bindingsAtEnd"]["matches"], matches)
+            self.assertFalse(limited["bindingsAtEnd"]["complete"])
+            self.assertEqual(limited["resultCbor"], plain["queries"]["free_receptor"]["resultCbor"])
+        for kwargs in [{"binding_targets": ["typo"]}, {"binding_budget": 0}]:
+            with self.assertRaises(ValueError):
+                check_queries(*compiled, **kwargs)
+
+    def test_binding_lists_are_local_to_proved_cases_and_counterexamples(self):
+        compiled = compile_text("""model Alternatives
+entities Protein = A, B, C
+state Form of Protein = raw, active
+initial case is(Form,A,active)
+initial case is(Form,B,active) & is(Form,C,active)
+query each active_proteins(p: Protein) = is(Form,p,active)
+invariant no_activity(p: Protein) = not (is(Form,p,active))
+""")
+        names = ["active_proteins", "no_activity"]
+        report = check_queries(*compiled, binding_targets=names)
+        cases = report["queries"]["active_proteins"]["cases"]
+        self.assertEqual(len({row["caseId"] for row in cases}), 2)
+        self.assertCountEqual([row["bindingsAtEnd"]["matches"] for row in cases],
+                              [[{"p": "A"}], [{"p": "B"}, {"p": "C"}]])
+        for row in cases:
+            self.assertEqual(row["bindingsAtEnd"]["stateDigest"], row["caseId"])
+            self.assertEqual(row["bindingsAtEnd"]["caseId"], row["caseId"])
+        violation = report["invariants"]["no_activity"]["violation"]
+        self.assertEqual(violation["bindingsAtEnd"], violation["cases"][0]["bindingsAtEnd"])
+        partial = check_queries(*compiled, binding_targets=names, max_initials=1)["queries"]["active_proteins"]
+        self.assertEqual(partial["verdict"], "UNKNOWN")
+        self.assertNotIn("bindingsAtEnd", partial)
+        self.assertTrue(partial["cases"][0]["bindingsAtEnd"]["complete"])
+
     def test_named_witnesses_and_certified_counterexample(self):
         receptor = (EXAMPLES / "receptor-ligand.mol").read_text()
         model, package, engine = compile_text(receptor)
@@ -74,7 +134,7 @@ query blocked(r: Receptor, l: Ligand) = recognizes(r, l) & is(Signal, on) withou
         self.assertEqual(reference["pair"]["stats"]["targetBindingsTested"], 1024)
         self.assertEqual(fast["pair"]["stats"]["targetBindingsTested"], 1)
         self.assertEqual(fast["pair"]["targetBinding"], {"r": "R32", "l": "L32"})
-        self.assertEqual(fast["blocked"]["closureSize"], 1)
+        self.assertEqual(fast["blocked"]["unwrittenCondition"]["condition"], "is(Signal, on)")
 
     def test_types_and_identity(self):
         identity = "model Identity\nentities Node = A, B"

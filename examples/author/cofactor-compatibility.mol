@@ -1,0 +1,12 @@
+# Three declared combinations in a symbolic model.
+model Compatibility
+entities Enzyme = E1, E2
+entities Substrate = S1, S2
+entities Cofactor = C1, C2
+static fits(Enzyme, Substrate, Cofactor)
+fact fits(E1, S1, C1) & fits(E1, S2, C2) & fits(E2, S1, C2)
+
+query combinations(e: Enzyme, s: Substrate, c: Cofactor) = fits(e, s, c)
+query unlisted = fits(E1, S1, C2)
+expect reachable combinations
+expect unreachable unlisted

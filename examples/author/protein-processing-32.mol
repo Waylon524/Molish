@@ -6,5 +6,9 @@ rule process(p: Protein) when is(Form, p, precursor) -> set(Form, p, processed)
 
 query last_only = is(Form, P32, processed) & is(Form, P1, precursor)
 query blocked = is(Form, P32, processed) without process
+query blocked_one = is(Form, P32, processed) without process(P32)
+query other = is(Form, P1, processed) without process(P32)
 expect reachable last_only
 expect unreachable blocked
+expect unreachable blocked_one
+expect reachable other

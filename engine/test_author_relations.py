@@ -24,7 +24,7 @@ class StaticRelationTests(unittest.TestCase):
                 queries = report["queries"]
                 self.assertTrue(all(x["status"] == "PASS" for x in report["expectations"].values()))
                 self.assertEqual(queries[shared]["events"], [])
-                self.assertEqual(queries[absent]["closureSize"], 2)
+                self.assertEqual(queries[absent]["unwrittenCondition"]["condition"], pair)
                 event, = queries[enabled]["events"]
                 self.assertEqual((event["rule"], event["binding"]), (rule, binding))
                 self.assertEqual(queries[blocked]["closureSize"], 2)
@@ -49,8 +49,8 @@ invariant acyclic_pair = not (precedes(A, B) & precedes(B, A))"""
         report = check_queries(model, package, engine)
         self.assertEqual(report["queries"]["forward"]["verdict"], "YES")
         self.assertEqual(report["queries"]["forward"]["events"], [])
-        for name in ("reverse", "indirect"):
-            self.assertEqual(report["queries"][name]["closureSize"], 1)
+        for name, pair in (("reverse", "B, A"), ("indirect", "A, C")):
+            self.assertEqual(report["queries"][name]["unwrittenCondition"]["condition"], f"precedes({pair})")
         self.assertEqual(report["invariants"]["acyclic_pair"]["status"], "PASS")
         core = parse(parse(package, 0)[0], 0, 3)
         self.assertEqual(core[2], [[2, [3, 3], 0, []]])
@@ -60,7 +60,40 @@ invariant acyclic_pair = not (precedes(A, B) & precedes(B, A))"""
         renamed = compile_text((base + facts).replace("precedes", "follows"))[1]
         self.assertEqual(core, parse(parse(renamed, 0)[0], 0, 3))
         self.assertNotEqual(read_symbols(package)[0], read_symbols(renamed)[0])
-        self.assertEqual(check_queries(*compile_text(base + queries))["queries"]["forward"]["closureSize"], 1)
+        legacy = check_queries(*compile_text(base + queries), closure_only=True)
+        self.assertEqual(legacy["queries"]["forward"]["closureSize"], 1)
+
+    def test_complete_tuples_in_rules_queries_and_claims(self):
+        source = (EXAMPLES / "cofactor-compatibility.mol").read_text()
+        rows = check_queries(*compile_text(source), binding_targets=["combinations", "unlisted"])["queries"]
+        found = rows["combinations"]["bindingsAtEnd"]
+        self.assertTrue(found["complete"])
+        self.assertEqual(found["matches"], [{"e": "E1", "s": "S1", "c": "C1"},
+                                           {"e": "E1", "s": "S2", "c": "C2"},
+                                           {"e": "E2", "s": "S1", "c": "C2"}])
+        self.assertEqual(rows["unlisted"]["verdict"], "NO")
+        self.assertNotIn("bindingsAtEnd", rows["unlisted"])
+        extended = source + """
+static intact(Enzyme)
+fact intact(E1)
+state Form of Substrate = raw, processed
+rule process(e: Enzyme, s: Substrate, c: Cofactor) when intact(e) & fits(e,s,c) -> set(Form,s,processed)
+source Notes = human "test" "illustrative combinations" "1" "urn:test"
+claim Notes assumption supports fact fits(E1,S1,C1)
+query processed = is(Form,S1,processed)
+invariant declared = not (intact(E1) & not fits(E1,S1,C1))
+"""
+        report = check_queries(*compile_text(extended), explain=True)
+        event, = report["queries"]["processed"]["events"]
+        self.assertEqual(event["binding"], ["E1", "S1", "C1"])
+        conditions = {g["test"]: g for g in event["explanation"]["conditions"]}
+        self.assertIn("intact(E1)", conditions)
+        self.assertEqual(conditions["fits(E1, S1, C1)"]["factClaims"][0]["source"], "Notes")
+        self.assertEqual(report["invariants"]["declared"]["status"], "PASS")
+        for invalid in ["fact fits(E1,S1)", "fact fits(E1,S1,S2)", "fact intact(S1)",
+                        "rule bad when intact(E1) -> add intact(E2)"]:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                compile_text(extended + invalid)
 
     def test_types_arity_and_read_only(self):
         base = """model Typed
@@ -71,7 +104,8 @@ state Tag of C = off, on
 template tag(c: entity, s: entity) when part(c, s) -> set(Tag, on)
 """
         for source, error in [
-            ("static unary(Complex)", "two groups"),
+            ("static empty()", "expected comma-separated names"),
+            ("static keyed(Complex) key(1)", "does not accept keys"),
             ("static unknown(Complex, Missing)", "unknown group Missing"),
             ("static is(Complex, Complex)", "reserved predicate"),
             ("entities part = X", "duplicate or reserved"),

@@ -138,11 +138,35 @@ function redraw() {
   const event = result.events[from - 1];
   const contacts = Object.entries(poses[from]).filter(([, item]) => item.site)
     .map(([, item]) => item.label + ' @ ' + work.scene.sites[item.site].label);
-  const blocked = result.disabled.map(name => work.scene.captions[name]).join('、');
+  const blocked = result.disabled.map(name => work.scene.captions[name] ?? name).join('、');
   el('#caption').textContent = event ? work.scene.captions[event.rule] : '初始状态';
   const details = [...contacts];
   if (blocked) details.push('已禁用「' + blocked + '」');
-  if (result.verdict === 'NO') details.push('已核查全部 ' + result.closureSize + ' 个可达状态');
+  if (result.verdict === 'NO') {
+    if (result.conservation) {
+      const proof = result.conservation;
+      details.push(proof.equality + ' 在初态成立，' + proof.ruleDeltas.length + ' 条规则均保持该等式');
+    } else if (result.keyConflict) {
+      const conflict = result.keyConflict;
+      const key = conflict.relation + ' key(' + conflict.keyPositions.join(', ') + ')';
+      const reason = conflict.kind === 'occupied and vacant' ? '同一键同时要求已占和空闲' : '同一键要求两个不同元组';
+      details.push(key + '：' + reason + '（' + conflict.conditions.join(' & ') + '）');
+    } else if (result.unreachableChain) {
+      const steps = result.unreachableChain.steps;
+      for (const step of steps) {
+        if (step.reason) {
+          details.push(step.condition + ' 在初态为假，' + (step.reason === 'entry forbidden' ? '查询禁止进入此状态' : '允许的规则无法使它成立'));
+        } else {
+          for (const writer of step.writers) {
+            const needs = writer.blockedBy.map(i => steps[i].condition).join('、');
+            details.push(writer.rule + ' 要产生 ' + step.condition + '，需要 ' + needs);
+          }
+        }
+      }
+    } else details.push(result.unwrittenCondition
+      ? result.unwrittenCondition.condition + ' 在初态为假，允许的规则无法使它成立'
+      : '已核查含 ' + result.closureSize + ' 个状态的闭包');
+  }
   if (result.verdict === 'UNKNOWN') details.push('搜索停止 · ' + result.stop);
   el('#detail').textContent = details.join('　·　');
 }

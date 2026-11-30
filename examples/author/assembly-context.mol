@@ -1,0 +1,24 @@
+# The sources and their assessments are fictional.
+model Assembly
+entities Subunit = Alpha, Beta
+entities Complex = C1, C2
+entities System = Sample
+state Medium of Sample readonly = neutral, acidic
+initial case is(Medium, neutral)
+initial case is(Medium, acidic)
+
+static compatible(Subunit, Complex)
+fact compatible(Alpha, C1) & compatible(Alpha, C2) & compatible(Beta, C1)
+dynamic member(Subunit, Complex) key(1)
+initial member(Alpha, C1)
+rule recruit(s: Subunit, c: Complex) when compatible(s, c) & not member(s, c) -> add member(s, c)
+rule release(s: Subunit, c: Complex) when member(s, c) -> remove member(s, c)
+
+source Notes = human "Molish examples" "assembly notes" "1" "urn:molish:example:notes"
+source Review = human "Molish examples" "alternative assessment" "1" "urn:molish:example:review"
+claim Notes assumption supports fact compatible(Alpha, C2) when is(Medium, neutral)
+claim Review assumption opposes fact compatible(Alpha, C2) when is(Medium, acidic)
+claim Notes assumption supports rule release
+
+query each transfer = member(Alpha, C2)
+expect reachable transfer

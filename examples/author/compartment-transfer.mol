@@ -1,0 +1,13 @@
+model Transport
+entities Compartment = A, B, C, D
+counter NA of A unit molecule max 32
+counter NB of B unit molecule max 32
+counter NC of C unit molecule max 32
+counter ND of D unit molecule max 32
+initial NA = 32
+
+rule moveA when NA >= 1 -> decrease NA by 1 & increase NB by 1
+rule moveB when NB >= 1 -> decrease NB by 1 & increase NC by 1
+rule moveC when NC >= 1 -> decrease NC by 1 & increase ND by 1
+rule moveD when ND >= 1 -> decrease ND by 1 & increase NA by 1
+invariant conserved = not (NA + NB + NC + ND != 32)

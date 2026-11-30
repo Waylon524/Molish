@@ -1,0 +1,20 @@
+# Two opening mechanisms share a single gate in this discrete channel model.
+model ChannelGating
+entities Channel = C
+entities Ion = I
+state Gate of C = closed, open
+dynamic passed(Ion, Channel)
+
+rule open_by_signal when is(Gate, closed) -> set(Gate, open)
+rule open_by_voltage when is(Gate, closed) -> set(Gate, open)
+rule transit(i: Ion) when is(Gate, open) -> add passed(i, C)
+rule close when is(Gate, open) -> set(Gate, closed)
+
+query transported = passed(I, C)
+query via_voltage = passed(I, C) without open_by_signal
+query without_opening = passed(I, C) without entering is(Gate, open)
+query open_without_entry = is(Gate, open) without entering is(Gate, open)
+expect reachable transported
+expect reachable via_voltage
+expect unreachable without_opening
+expect unreachable open_without_entry

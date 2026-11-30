@@ -8,6 +8,8 @@ rule activate when is(Form, processed) & is(Activity, inactive) -> set(Activity,
 
 query activation = is(Activity, active)
 query without_processing = is(Activity, active) without process
+query without_processed_state = is(Activity, active) without entering is(Form, processed)
 expect reachable activation
 expect unreachable without_processing
+expect unreachable without_processed_state
 invariant inactive_precursor = not (is(Form, precursor) & is(Activity, active))

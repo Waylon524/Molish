@@ -5,7 +5,11 @@ from heapq import merge
 from itertools import product
 from math import prod
 
-from finite03 import cbor
+from conservation import counter_disequality, preserving_rules
+from finite03 import cbor, match_terms
+from key_conflict import key_conflicts
+from proof_chain import find_chain
+from unwritten import WriterIndex, writer_restrictions
 
 
 class RuleBindings:
@@ -43,16 +47,8 @@ class RuleBindings:
     def match_rows(self, terms, facts):
         rows = []
         for args in facts:
-            if len(args) != len(terms):
-                continue
-            fixed = {}
-            for (var, index), value in zip(terms, args):
-                if var:
-                    if value not in self.indices[index] or fixed.setdefault(index, value) != value:
-                        break
-                elif value != index:
-                    break
-            else:
+            fixed = match_terms(terms, args, self.indices)
+            if fixed is not None:
                 rows.append(fixed)
         return rows
 
@@ -75,11 +71,24 @@ class RuleBindings:
             yield rank, binding
 
 
-def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None):
+def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compact=False):
     used = [0, 0, 0, 0]
     cases = []
-    plans = [(r, RuleBindings(engine, sorts, guards)) for r, (sorts, guards, _) in sorted(engine.rules.items())]
-    goal_plan = RuleBindings(engine, *target)
+    plans = None
+    goal_plan = None
+    unwritten = []
+    chain_targets = []
+    conflict = None
+    conservation_targets = []
+    preserved = {}
+    conservation_checks = 1 + len(engine.rules)
+    writers = None
+    if compact:
+        binders, guards = target
+        conflict = next(key_conflicts(engine, binders, enumerate(guards)), None)
+        conservation_targets = [(i, guard) for i, guard in enumerate(guards) if counter_disequality(engine, guard)]
+        if (conflict is not None or conservation_targets) and forbid:
+            writer_restrictions(engine, forbid)
     tested = 0
     goals_tested = 0
 
@@ -95,7 +104,7 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None):
         if stats is not None:
             stats.update(checks=used[2], states=used[1], ruleBindingsTested=tested, targetBindingsTested=goals_tested)
         covered = len(cases) == len(engine.start)
-        kinds = {case[1] for case in cases}
+        kinds = {int(case[1] != 0) for case in cases}
         if (quantifier == 0 and 0 in kinds) or (quantifier == 1 and covered and kinds == {0}):
             verdict = 0
         elif (quantifier == 1 and 1 in kinds) or (quantifier == 0 and covered and kinds == {1}):
@@ -105,7 +114,9 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None):
         return [verdict, int(covered), stop, cases]
 
     def match(state):
-        nonlocal goals_tested
+        nonlocal goals_tested, goal_plan
+        if goal_plan is None:
+            goal_plan = RuleBindings(engine, *target)
         consumed = 0
         for rank, binding in goal_plan.candidates(state):
             if not spend(2, rank + 1 - consumed):
@@ -116,43 +127,79 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None):
                 return True, list(binding)
         return spend(2, goal_plan.size - consumed), None
 
-    for start in engine.start:
-        if not spend(0):
-            return done(2)
-        if not spend(1):
-            return done(3)
+    def search(start):
+        nonlocal tested, plans, writers
+        if conflict is not None:
+            case = [start, 4, conflict[0]]
+            if len(cbor(case)) <= limits[3] - used[3]:
+                if not spend(2):
+                    return None, 4
+                return case, 0
+        if conservation_targets and conservation_checks <= limits[2] - used[2]:
+            for index, (_, _, left, right) in conservation_targets:
+                if engine.expr(left, start) != engine.expr(right, start):
+                    continue
+                case = [start, 5, index]
+                if len(cbor(case)) > limits[3] - used[3]:
+                    continue
+                if index not in preserved:
+                    preserved[index] = preserving_rules(engine, left, right) is not None
+                if preserved[index]:
+                    spend(2, conservation_checks)
+                    return case, 0
+        if compact and writers is None:
+            writers = WriterIndex(engine, forbid)
+            for i, guard in enumerate(target[1]):
+                atom = writers.atom(guard, {})
+                if atom is not None:
+                    targets = unwritten if next(writers.writers(atom), None) is None else chain_targets
+                    targets.append((i, atom))
+        for index, guard in unwritten:
+            if not engine.guards(start, [guard], ()):
+                if not spend(2):
+                    return None, 4
+                return [start, 2, index], 0
+        if chain_targets:
+            proof = find_chain(writers, start, chain_targets, limits[2] - used[2], limits[3] - used[3])
+            if proof is not None:
+                if not spend(2, len(proof)):
+                    return None, 4
+                return [start, 3, proof], 0
         checked, binding = match(start)
         if not checked:
-            return done(4)
+            return None, 4
         parents = {start: None}
         queue = deque([start])
         end = start
+        if binding is None and plans is None:
+            plans = [(r, RuleBindings(engine, sorts, guards))
+                     for r, (sorts, guards, _) in sorted(engine.rules.items())]
         while queue and binding is None:
             state = queue.popleft()
             for rule, plan in plans:
                 consumed = 0
                 for rank, args in plan.candidates(state):
                     if not spend(2, rank + 1 - consumed):
-                        return done(4)
+                        return None, 4
                     consumed = rank + 1
                     tested += 1
                     step = engine.step(state, rule, args, forbid)
                     if step is None or step[0] in parents:
                         continue
                     if not spend(1):
-                        return done(3)
+                        return None, 3
                     end, delta = step
                     parents[end] = (state, [rule, list(args), delta])
                     checked, binding = match(end)
                     if not checked:
-                        return done(4)
+                        return None, 4
                     if binding is not None:
                         break
                     queue.append(end)
                 if binding is not None:
                     break
                 if not spend(2, plan.size - consumed):
-                    return done(4)
+                    return None, 4
         if binding is None:
             case = [start, 1, sorted(parents)]
         else:
@@ -161,11 +208,21 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None):
                 end, event = parents[end]
                 path.append(event)
             case = [start, 0, [path[::-1], binding]]
+        return case, 0
+
+    for start in engine.start:
+        if not spend(0):
+            return done(2)
+        if not spend(1):
+            return done(3)
+        case, stop = search(start)
+        if case is None:
+            return done(stop)
         if not spend(3, len(cbor(case))):
             return done(5)
         cases.append(case)
         if len(cases) == len(engine.start):
             return done(0)
-        if case[1] == quantifier:
+        if int(case[1] != 0) == quantifier:
             return done(1)
     raise ValueError("empty initial set")

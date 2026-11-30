@@ -101,7 +101,8 @@ class AuthorProperties(unittest.TestCase):
         path = report["queries"]["activation"]
         self.assertEqual([e["rule"] for e in path["events"]], ["process", "activate"])
         self.assertEqual(path["frames"][-1]["states"], {"Form": "processed", "Activity": "active"})
-        self.assertEqual(report["queries"]["without_processing"]["closureSize"], 1)
+        chain = report["queries"]["without_processing"]["unreachableChain"]["steps"]
+        self.assertEqual(chain[0], {"condition": "is(Form, processed)", "reason": "no permitted writer"})
         self.assertEqual(report["invariants"]["inactive_precursor"]["violation"]["closureSize"], 3)
         with self.assertRaisesRegex(ValueError, "requires an occupancy relation"):
             check_queries(model, package, engine, contact_views=["activation"])

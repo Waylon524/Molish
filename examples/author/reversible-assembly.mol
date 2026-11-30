@@ -17,6 +17,8 @@ claim Notes assumption supports rule release
 
 query transfer = member(Alpha, C2)
 query held = member(Alpha, C2) without release(Alpha, C1)
+query free_subunit(s: Subunit) = none member(s, _)
 invariant unique_complex(s: Subunit, a: Complex, b: Complex) = not (member(s, a) & member(s, b) & a != b)
 expect reachable transfer
 expect unreachable held
+expect reachable free_subunit

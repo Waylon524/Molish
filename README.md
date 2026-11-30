@@ -37,12 +37,21 @@ query block_pair = is(Activity, R1, active) without activate(R1, L1)
 
 | 想核查的问题 | 可运行的模型 |
 | --- | --- |
+| 关掉一种开门途径，或禁止通道进入开放状态，离子还能通过吗？ | [固定状态槽干预](examples/author/channel-gating.mol) |
 | 哪两个不同的复合体共享一个亚基？ | [类型变量与实体身份](examples/author/complex-subunit.mol) |
 | 一个亚基能否同时加入两个复合体？哪些来源支持或反对同一事实？ | [动态关系、唯一键与证据](examples/author/reversible-assembly.mol) |
+| 环境改变后，哪些证据仍适用于同一步？ | [用只读初态限定每条断言](examples/author/assembly-context.mol) |
+| 哪个受体或配体当前游离？ | [用 `none` 检查结合关系的两端](examples/author/receptor-occupancy.mol) |
+| 哪些酶、底物和辅因子组合相容？ | [三元静态事实](examples/author/cofactor-compatibility.mol) |
 | 从任一初态或每个初态都能到达目标吗？资源总量是否守恒？ | [带单位的计数与多初态](examples/author/resource-pool.mol) |
+| 二聚或跨区室转运怎样保持总量？ | [单体与二聚体](examples/author/dimerization.mol) · [四区室转运](examples/author/compartment-transfer.mol) · [逐条规则核查守恒等式](author/README.md#线性守恒证明) |
 | 怎样把已经核查的接触变化投影到动画中？ | [32 站步进模型](examples/author/kinesin-32.mol) · [共享播放器](replay/) |
 
 `check -o report.json` 保存模型、查询、证书和命名绑定。返回 `UNKNOWN` 表示当前预算不足以判定。要单独导出模型，可运行 `python3 engine/molish.py compile examples/author/receptor-ligand.mol -o receptor.cbor`。
+
+用 `python3 engine/molish.py check examples/author/reversible-assembly.mol --explain` 查看每一步满足的条件、唯一键的变化和相关来源。
+
+用 `python3 engine/molish.py check examples/author/cofactor-compatibility.mol --bindings combinations` 列出见证终点的相容组合。报告注明初态、终点以及是否已列全。
 
 #### 重放酶促示例
 
@@ -70,7 +79,7 @@ python3 engine/export_enzyme.py --source my-enzyme.json my-trace.json
 ### 核心特性
 
 - **机制建模。** 用有稳定 ID 的实体表示分子、复合体和区室，用类型化关系、状态槽和有界计数器表达结合、转运与调节。可复用的规则模板声明参与者类型、守卫和效果。规则与模块的守卫基于同一前态求值，效果作为一次状态变化提交。
-- **查询与干预。** 从指定初态搜索目标，可以禁用整条规则或某个具体绑定。事件见证记录可重放的路径。闭包证书列出一组包含初态、在干预下对允许后继封闭且不含目标的状态。
+- **查询与干预。** 从指定初态搜索目标，可以禁用整条规则或某个具体绑定。事件见证记录可重放的路径。闭包证书列出一组包含初态、在干预下对允许后继封闭且不含目标的状态。当一个必要条件在初态为假，且任何允许的规则都无法使它成立时，也可用该条件的索引证明不可达。下游查询可给出推理链，逐条核对每个可能产生目标的规则缺少哪个必要条件。若查询要求两个不同配体占据同一位点，键冲突证书可直接指出冲突条件和模型声明的唯一键。
 - **版本与来源。** 0.4 草案支持按摘要锁定可复用定义，记录假设、观测和文献等证据，按上下文筛选适用断言，并核查单条轨迹从细粒度模型到粗粒度模型的投影。机器封包采用确定性 CBOR，以 SHA-256 摘要绑定模型、查询和结果。
 - **重放与可视化。** 宿主可以通过实体 ID 和区室名把已核查的轨迹绑定到场景。规范定义了面向 Molstage 等宿主的 3D 重放清单和带证据引用的知识图谱快照。TypeScript 空间运行时按宿主提供的区域约束和随机种子，生成可复现的群体位置与插值轨迹。
 
@@ -126,12 +135,21 @@ The first returns `l=L2`. The second blocks the R1–L1 activation event and ret
 
 | Question | Runnable model |
 | --- | --- |
+| Can an ion still pass if one opening mechanism is disabled, or if the channel cannot enter its open state? | [State-entry interventions](examples/author/channel-gating.mol) |
 | Which two distinct complexes share a subunit? | [Typed variables and entity identity](examples/author/complex-subunit.mol) |
 | Can a subunit join two complexes at once? Which sources support or oppose a fact? | [Dynamic relations, unique keys and evidence](examples/author/reversible-assembly.mol) |
+| Which evidence applies to the same step under different conditions? | [Claims scoped to a read-only initial context](examples/author/assembly-context.mol) |
+| Which receptor or ligand is currently free? | [Test either end of a binding relation with `none`](examples/author/receptor-occupancy.mol) |
+| Which enzyme, substrate and cofactor combinations are compatible? | [Ternary static facts](examples/author/cofactor-compatibility.mol) |
 | Is a target reachable from any or from every initial state? Is the total conserved? | [Unit-checked counters and multiple initial states](examples/author/resource-pool.mol) |
+| How do dimerization and transport preserve a weighted total? | [Monomers and dimers](examples/author/dimerization.mol) · [Four compartments](examples/author/compartment-transfer.mol). Run `check --explain` to see each rule’s weighted updates. |
 | How can a verified contact trace drive an animation? | [32-station kinesin model](examples/author/kinesin-32.mol) · [Shared player](replay/) |
 
 Use `check -o report.json` to save the model, query, proof and named bindings. An `UNKNOWN` result means that the search budget was insufficient. To export just the model, run `python3 engine/molish.py compile examples/author/receptor-ligand.mol -o receptor.cbor`.
+
+Run `python3 engine/molish.py check examples/author/reversible-assembly.mol --explain` to see the conditions met, the unique keys that changed and the relevant sources at each step.
+
+Run `python3 engine/molish.py check examples/author/cofactor-compatibility.mol --bindings combinations` to list the compatible combinations at the witness endpoint. Each list identifies its initial case and endpoint and indicates whether enumeration was complete.
 
 #### Replay the enzyme example
 
@@ -159,7 +177,7 @@ python3 engine/export_enzyme.py --source my-enzyme.json my-trace.json
 ### Core features
 
 - **Mechanism models.** Give molecules, complexes, and compartments stable IDs. Use typed relations, state slots, and bounded counters to describe binding, transport, and regulation. Reusable rule templates declare typed participants, guards, and effects. Rule and module guards evaluate against the same pre-state, and effects apply as one state transition.
-- **Queries and interventions.** Search for a target from a given initial state and disable whole rules or individual bindings. An event witness records a replayable path. A closure certificate identifies a set that contains the initial state, is closed under the allowed transitions, and excludes the target.
+- **Queries and interventions.** Search for a target from a given initial state and disable whole rules or individual bindings. An event witness records a replayable path. A closure certificate identifies a set that contains the initial state, is closed under the allowed transitions, and excludes the target. A compact certificate can instead identify a required ground condition that is initially false and that no permitted rule can establish. For downstream outcomes, a proof chain identifies a missing prerequisite for each rule that could produce the goal. When a query requires two distinct ligands at a single-occupancy site, a key-conflict certificate identifies the incompatible conditions and the declared key.
 - **Versions and provenance.** The 0.4 draft pins reusable definitions by digest, records evidence such as assumptions and observations, filters claims by context, and checks the projection of a single trace from a fine-grained model to a coarser one. Deterministic CBOR provides the machine format, and SHA-256 digests bind models, queries, and results.
 - **Replay and visualization.** Host applications can bind checked traces to scenes using entity IDs and compartment names. The specification defines 3D replay manifests for hosts such as Molstage, along with knowledge-graph snapshots that reference evidence. The TypeScript spatial runtime uses host-defined region constraints and a seed to reproduce particle positions and interpolate their motion.
 

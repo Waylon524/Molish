@@ -67,7 +67,8 @@ query none = bound(HeadA, S2) without land(HeadA, HeadB, S1, S2), land(HeadB, He
         with self.assertRaisesRegex(ValueError, "SOURCE_DIGEST"):
             assemble(pkg, {}, {2: b"other"})
         self.assertEqual(check_queries(m, pkg, e)["queries"]["missing"]["verdict"], "YES")
-        no_key = check_queries(*compile_text(source.replace(" key(1)", "")))
+        no_key = check_queries(*compile_text(source.replace(" key(1)", "").replace(
+            "none member(s, _)", "not member(s, C1) & not member(s, C2)")))
         self.assertEqual(no_key["invariants"]["unique_complex"]["status"], "FAIL")
         for extra in ("initial member(Alpha, C2)", "initial member(C2, Alpha)",
                       "rule bad when member(Alpha, C1) -> remove compatible(Alpha, C1)",

@@ -1,6 +1,13 @@
 from hashlib import sha256
 from math import gcd
+from conservation import counter_disequality, preserving_rules
 from finite03 import Engine, cbor, make_state
+from key_conflict import check_key_conflict
+from unwritten import WriterIndex, writer_restrictions
+from proof_chain import check_chain
+
+# Earliest outer result format that supports each case kind.
+CASE_VERSION = {0: 4, 1: 4, 2: 5, 3: 6, 4: 7, 5: 8}
 
 def pack(kind,body,v=4):return cbor(["Molish",0,v,kind,body])
 def dg(x):return sha256(x).digest()
@@ -26,7 +33,9 @@ def decode_cbor(blob):
     return a
 
 def parse(blob,kind,v=4):
-    a=decode_cbor(blob)
+    return envelope_body(decode_cbor(blob),kind,v)
+
+def envelope_body(a,kind,v):
     if not isinstance(a, list) or len(a)!=5 or a[:4]!=["Molish",0,v,kind]:
         raise ValueError("ENVELOPE")
     return a[4]
@@ -114,10 +123,17 @@ def make_result(m,q,start,events,target_binding=(),aggregate=0):
     return pack(2,[dg(m),dg(q),pack(2,payload,3)])
 def result_case(m, q, r, wanted):
     qq=verify_query(m,q)
-    mb,qb,res=parse(r,2)
-    parsed=parse(res,2,3)
+    envelope = decode_cbor(r)
+    version = envelope[2] if isinstance(envelope, list) and len(envelope) == 5 else None
+    if version not in CASE_VERSION.values():
+        raise ValueError("ENVELOPE")
+    mb,qb,res=envelope_body(envelope,2,version)
+    parsed=parse(res,2,3 if version == 4 else version)
     if mb!=dg(m) or qb!=dg(q) or parsed[0]!=qq[0] or parsed[1]!=dg(parse(q,1)[1]):
         raise ValueError("RESULT_BINDING")
+    kinds = [kind for kind, minimum in CASE_VERSION.items() if minimum <= version]
+    if any(not isinstance(case, list) or len(case) != 3 or case[1] not in kinds for case in parsed[5]):
+        raise ValueError("RESULT_CASE_KIND")
     cases=[(a,b,c) for a,b,c in parsed[5] if dg(cbor(a))==wanted]
     if len(cases)!=1:
         raise ValueError("NO_WITNESS")
@@ -164,12 +180,82 @@ def verify_closure(model, query, result, case_id):
             raise ValueError("CLOSURE_EDGE")
     return states
 
-def claim_ids(blob,initial):
-    c,_,_,_,claims=parse(blob,0)
-    core=parse(c,0,3)
-    si={z[0]:i for i,z in enumerate(core[0][2])}
-    scope={x[0]:x[4] for x in core[0][3]}
-    return [cid for cid,_,eid,_,_ in claims if all(initial[0][si[s]]==v for _,s,v in scope[eid])]
+def verify_unwritten(model, query, result, case_id):
+    query_body, _, (initial, kind, index) = result_case(model, query, result, case_id)
+    guards = query_body[2][1]
+    if kind != 2 or type(index) is not int or not 0 <= index < len(guards):
+        raise ValueError("UNWRITTEN_CONDITION")
+    engine = Engine(parse(parse(model, 0)[0], 0, 3))
+    start = make_state(initial)
+    if start not in engine.start:
+        raise ValueError("INITIAL")
+    guard = guards[index]
+    if not WriterIndex(engine, query_body[3]).unwritten(guard) or engine.guards(start, [guard], ()):
+        raise ValueError("UNWRITTEN_CONDITION")
+    return index
+
+def verify_chain(model, query, result, case_id):
+    query_body, _, (initial, kind, proof) = result_case(model, query, result, case_id)
+    if kind != 3:
+        raise ValueError("NO_CHAIN")
+    limits = query_body[4]
+    if not isinstance(proof, list) or len(proof) > limits[2] or len(cbor([initial, kind, proof])) > limits[3]:
+        raise ValueError("CHAIN_BUDGET")
+    engine = Engine(parse(parse(model, 0)[0], 0, 3))
+    start = make_state(initial)
+    if start not in engine.start:
+        raise ValueError("INITIAL")
+    return check_chain(WriterIndex(engine, query_body[3]), start, query_body[2][1], proof)
+
+def verify_key_conflict(model, query, result, case_id):
+    query_body, _, (initial, kind, proof) = result_case(model, query, result, case_id)
+    if kind != 4:
+        raise ValueError("NO_KEY_CONFLICT")
+    max_initials, max_states, max_checks, max_bytes = query_body[4]
+    if min(max_initials, max_states, max_checks) < 1 or len(cbor([initial, kind, proof])) > max_bytes:
+        raise ValueError("KEY_CONFLICT_BUDGET")
+    engine = Engine(parse(parse(model, 0)[0], 0, 3))
+    if make_state(initial) not in engine.start:
+        raise ValueError("INITIAL")
+    if query_body[3]:
+        writer_restrictions(engine, query_body[3])
+    return check_key_conflict(engine, query_body[2], proof)
+
+def verify_conservation(model, query, result, case_id):
+    query_body, _, (initial, kind, index) = result_case(model, query, result, case_id)
+    guards = query_body[2][1]
+    if kind != 5 or type(index) is not int or not 0 <= index < len(guards):
+        raise ValueError("CONSERVATION_CONDITION")
+    engine = Engine(parse(parse(model, 0)[0], 0, 3))
+    max_initials, max_states, max_checks, max_bytes = query_body[4]
+    if (min(max_initials, max_states) < 1 or 1 + len(engine.rules) > max_checks
+            or len(cbor([initial, kind, index])) > max_bytes):
+        raise ValueError("CONSERVATION_BUDGET")
+    start = make_state(initial)
+    if start not in engine.start:
+        raise ValueError("INITIAL")
+    if query_body[3]:
+        writer_restrictions(engine, query_body[3])
+    guard = guards[index]
+    if not counter_disequality(engine, guard):
+        raise ValueError("CONSERVATION_CONDITION")
+    left, right = guard[2:]
+    if engine.expr(left, start) != engine.expr(right, start):
+        raise ValueError("CONSERVATION_INITIAL_EQUALITY")
+    rules = preserving_rules(engine, left, right)
+    if rules is None:
+        raise ValueError("CONSERVATION_RULE")
+    return index, rules
+
+def applicable_claim_ids(core, claims, initial):
+    slot_indices = {slot[0]: i for i, slot in enumerate(core[0][2])}
+    applies = {eid: all(initial[0][slot_indices[slot]] == value for _, slot, value in scope)
+               for eid, _, _, _, scope in core[0][3]}
+    return [cid for cid, _, eid, _, _ in claims if applies[eid]]
+
+def claim_ids(blob, initial):
+    raw, _, _, _, claims = parse(blob, 0)
+    return applicable_claim_ids(parse(raw, 0, 3), claims, initial)
 def submit(m,ai,catalog):
     base,source,new=parse(ai,7)
     if base!=dg(m):raise ValueError("BASE_BINDING")

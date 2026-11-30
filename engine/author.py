@@ -52,8 +52,10 @@ def expression(raw):
         return match[1] + " by", [match[2], match[3]]
     if match := re.fullmatch(r"(.+?)\s*(==|!=|<=|>=|<|>)\s*(.+)", raw):
         return match[2], [match[1].strip(), match[3].strip()]
-    if match := re.fullmatch(rf"(not|add|remove)\s+({NAME}\s*\(.*\))", raw):
+    if match := re.fullmatch(rf"(not|none|add|remove)\s+({NAME}\s*\(.*\))", raw):
         op, args = call(match[2])
+        if match[1] == "none":
+            args = [None if arg == "_" else arg for arg in args]
         return match[1] + " " + op, args
     return call(raw)
 
@@ -101,6 +103,7 @@ class AuthorModel:
     entities: dict = field(default_factory=dict)  # symbol -> (ID, author kind)
     groups: dict = field(default_factory=dict)    # sort -> (ID, kind, members)
     slots: dict = field(default_factory=dict)     # slot -> (ID, owner, ordered enum labels)
+    readonly_slots: set = field(default_factory=set)
     fields: dict = field(default_factory=dict)    # state name -> per-member enum
     relations: dict = field(default_factory=dict)  # name -> (relation ID, ordered group names)
     dynamic_keys: dict = field(default_factory=dict)  # mutable relation -> unique keys
@@ -186,6 +189,16 @@ class AuthorModel:
             require(not effect and (name in self.relations or name == "bound"), "not expects a relation condition")
             guard, = self.instructions(name, args, env, mechanism=mechanism)
             return [[3, *guard[1:]]]
+        if op.startswith("none "):
+            name = op[5:]
+            require(not effect and name in self.dynamic_keys, "none expects a keyed dynamic relation condition")
+            rid, groups = self.relations[name]
+            require(len(args) == len(groups), f"{name} expects {len(groups)} arguments")
+            positions = [i for i, arg in enumerate(args) if arg is not None]
+            keys = self.dynamic_keys[name]
+            require(positions in keys, f"fixed positions in none {name} must match a declared key")
+            terms = [self.group_term(args[i], groups[i], env) for i in positions]
+            return [free(rid, keys.index(positions), *terms)]
         if op.startswith(("add ", "remove ")):
             action, name = op.split()
             require(effect and name in self.dynamic_keys, f"{action} expects a dynamic relation effect")
@@ -206,6 +219,7 @@ class AuthorModel:
                 field, owner, value = self.field_value(args, env)
                 return field.instructions(owner, value, effect)
             require(len(args) == 2 and args[0] in self.slots, f"expected a declared state and value in {op}")
+            require(not effect or args[0] not in self.readonly_slots, f"read-only state {args[0]}")
             slot, _, values = self.slots[args[0]]
             require(args[1] in values, f"unknown value {args[1]} for {args[0]}")
             return [[0, slot, values.index(args[1])]]
@@ -246,31 +260,40 @@ class AuthorModel:
         return [binders, unique([g for g, _ in conditions])], conditions
 
     def intervention(self, item):
-        match = re.fullmatch(rf"({NAME})(?:\s*\(([^()]*)\))?", item.strip())
+        """Return the display text and a constraint, keeping rule names until specialization."""
+        match = re.fullmatch(rf"(?:(entering)\s+)?({NAME})(?:\s*\(([^()]*)\))?", item.strip())
         require(match, f"invalid intervention {item!r}")
-        rule, raw = match.groups()
-        require(rule in self.rules, f"unknown intervention rule {rule}")
+        entering, name, raw = match.groups()
+        args = names(raw) if raw and raw.strip() else []
+        if entering:
+            require(name == "is" and len(args) == 2 and args[0] in self.slots,
+                    "entering expects is(fixed_state, value) for a state owned by a single entity")
+            guard, = self.instructions("is", args, {})
+            _, slot, value = guard
+            return f"entering is({', '.join(args)})", [1, slot, value]
+        require(name in self.rules, f"unknown intervention rule {name}")
         if raw is None:
-            return rule, None
-        args = names(raw) if raw.strip() else []
-        sorts = self.rules[rule][0][2]
-        require(len(args) == len(sorts), f"{rule} expects {len(sorts)} intervention arguments")
+            return name, [0, name]
+        sorts = self.rules[name][0][2]
+        require(len(args) == len(sorts), f"{name} expects {len(sorts)} intervention arguments")
         groups = {sort: group for group, (sort, _, _) in self.groups.items()}
-        for arg, sort in zip(args, sorts):
-            self.group_term(arg, groups[sort], {})
-        return rule, args
+        values = [self.group_term(arg, groups[sort], {})[1] for arg, sort in zip(args, sorts)]
+        return f"{name}({', '.join(args)})", [3, name, values]
 
     def forbidden(self, disabled):
         records = []
         for item in disabled:
-            name, args = self.intervention(item)
-            values = [self.entities[a][0] for a in args] if args is not None else None
+            _, constraint = self.intervention(item)
+            if constraint[0] == 1:
+                records.append(constraint)
+                continue
             for rid, (origin, terms) in self.compiled_rules.items():
-                if name != origin:
+                if constraint[1] != origin:
                     continue
-                if args is None:
+                if constraint[0] == 0:
                     records.append([0, rid])
                     continue
+                values = constraint[2]
                 if all(var or index == value for (var, index), value in zip(terms, values)):
                     binding = sorted((index, value) for (var, index), value in zip(terms, values) if var)
                     records.append([3, rid, [value for _, value in binding]])
@@ -351,8 +374,7 @@ class AuthorModel:
             name, groups = call(signature)
             self.unused(name)
             require(name not in BUILTIN_CALLS, f"reserved predicate name {name}")
-            if mode == "static":
-                require(len(groups) == 2 and not constraints, f"static relation {name} expects two groups and no keys")
+            require(mode == "dynamic" or not constraints, f"static relation {name} does not accept keys")
             for group in groups:
                 require(group in self.groups, f"unknown group {group}")
             rid, = self.allocate_relations(1)
@@ -377,16 +399,19 @@ class AuthorModel:
             self.unused(name)
             require(owner in self.entities, f"unknown counter owner {owner}")
             self.counters[name] = Counter(len(self.counters) + 1, self.entities[owner][0], unit, natural(maximum), bool(readonly))
-        elif match := re.fullmatch(rf"state ({NAME}) of ({NAME})\s*=\s*(.+)", line):
-            name, owner, values = match[1], match[2], names(match[3])
+        elif match := re.fullmatch(rf"state ({NAME}) of ({NAME})(\s+readonly)?\s*=\s*(.+)", line):
+            name, owner, readonly, values = match[1], match[2], match[3], names(match[4])
             self.unused(name)
             require(len(set(values)) == len(values), "duplicate state value")
             if owner in self.groups:
+                require(not readonly, "readonly state requires a single entity as owner")
                 markers = self.allocate_relations(max(1, len(values) - 1))
                 self.fields[name] = StateField(owner, values, markers)
             else:
                 require(owner in self.entities, f"unknown state owner {owner}")
                 self.slots[name] = (len(self.slots) + 1, owner, values)
+                if readonly:
+                    self.readonly_slots.add(name)
         elif line.startswith("initial "):
             raw = line[8:]
             if raw.startswith("case "):
@@ -406,14 +431,14 @@ class AuthorModel:
             target, conditions = self.target(name, params, goal)
             disabled = []
             for item in re.split(r",(?![^()]*\))", interventions) if sep else ():
-                rule, args = self.intervention(item)
-                disabled.append(rule if args is None else f"{rule}({', '.join(args)})")
+                label, _ = self.intervention(item)
+                disabled.append(label)
             self.queries[name] = (target, sorted(set(disabled)))
             self.query_conditions[name] = conditions
         elif match := re.fullmatch(rf"invariant ({NAME})(?:\(([^()]*)\))?\s*=\s*not\s*\((.+)\)", line):
             name, params, goal = match.groups()
             self.unused(name)
-            self.invariants[name], _ = self.target(name, params, goal)
+            self.invariants[name], self.query_conditions[name] = self.target(name, params, goal)
         elif match := re.fullmatch(rf"expect (reachable|unreachable) ({NAME})", line):
             verdict, query = match.groups()
             require(query in self.queries, f"unknown query {query}")
@@ -423,10 +448,12 @@ class AuthorModel:
             name, metadata = match.groups()
             self.unused(name)
             self.sources[name] = source_record(len(self.sources) + 2, metadata)
-        elif match := re.fullmatch(rf"claim ({NAME}) ({NAME}) ({NAME}) (rule|fact|entity) (.+)", line):
-            source, kind, stance, category, value = match.groups()
+        elif match := re.fullmatch(rf"claim ({NAME}) ({NAME}) ({NAME}) (rule|fact|entity)\s+"
+                                   rf"({NAME}(?:\s*\([^()]*\))?)(?:\s+when\s+(.+))?", line):
+            source, kind, stance, category, value, conditions = match.groups()
             require(source in self.sources, f"unknown source {source}")
             require(kind in KINDS and stance in STANCES, "unknown evidence kind or stance")
+            scope = self.claim_scope(conditions) if conditions else ()
             if category == "rule":
                 require(value in self.rules, f"unknown claim rule {value}")
                 target = ("rule", value)
@@ -438,13 +465,23 @@ class AuthorModel:
                 require(op in self.relations or op == "bound", f"unknown claim relation {op}")
                 guard, = self.instructions(op, args, {})
                 target = [2, guard[1], [i for _, i in guard[2]]]
-            claim = (source, kind, stance, target)
+            claim = (source, kind, stance, target, scope)
             if claim not in self.citations:
                 self.citations.append(claim)
         elif line.startswith("project "):
             raise ValueError("select the view in the scene or with 'check --contacts QUERY'")
         else:
             raise ValueError("unrecognized declaration")
+
+    def claim_scope(self, raw):
+        values = {}
+        for op, args in calls(raw):
+            require(op == "is" and len(args) == 2 and args[0] in self.readonly_slots,
+                    "claim condition requires is(readonly_state, value)")
+            guard, = self.instructions(op, args, {})
+            _, slot, value = guard
+            require(values.setdefault(slot, value) == value, f"conflicting claim conditions for {args[0]}")
+        return tuple(sorted(values.items()))
 
     def read_initial(self, raw, start):
         for item in raw.split("&"):
@@ -531,7 +568,7 @@ class AuthorModel:
                       for name, (i, kind) in self.entities.items()]
         for name, (slot, owner, values) in self.slots.items():
             core[0][1].append([slot, 0, list(range(len(values)))])
-            core[0][2].append([slot, self.entities[owner][0], name, slot, 0])
+            core[0][2].append([slot, self.entities[owner][0], name, slot, int(name in self.readonly_slots)])
         core[0][3] = [[1, 0, self.name, "author-declared mechanism assumption", []]]
         sources = [symbol_source(self.name, self.symbols())]
         claims = [[r[1], 1, 1, [1, r[1]], 0] for r in core[8]]

@@ -1,0 +1,15 @@
+# A receptor or ligand can have at most one partner at a time in this model.
+model ReceptorOccupancy
+entities Receptor = R1, R2, R3
+entities Ligand = L1, L2, L3
+dynamic binds(Receptor, Ligand) key(1) key(2)
+initial binds(R1, L1)
+
+rule associate(r: Receptor, l: Ligand) when none binds(r, _) & none binds(_, l) -> add binds(r, l)
+query free_receptor(r: Receptor) = none binds(r, _)
+query free_ligand(l: Ligand) = none binds(_, l)
+query second_pair = binds(R2, L2)
+invariant occupied_has_partner(r: Receptor, l: Ligand) = not (binds(r, l) & none binds(r, _))
+expect reachable free_receptor
+expect reachable free_ligand
+expect reachable second_pair

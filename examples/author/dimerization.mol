@@ -1,0 +1,9 @@
+model Dimerization
+entities Compartment = Pool
+counter Mono of Pool unit molecule max 32
+counter Dimer of Pool unit molecule max 16
+initial Mono = 32
+
+rule join when Mono >= 2 -> decrease Mono by 2 & increase Dimer by 1
+rule split when Dimer >= 1 -> increase Mono by 2 & decrease Dimer by 1
+invariant conserved = not (Mono + 2 * Dimer != 32)

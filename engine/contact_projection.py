@@ -48,7 +48,8 @@ def project_contacts(package, query, result, case_id, fine_events, render, condi
     assemble(coarse, {})
     _, quantifier, (binders, guards), forbidden, limits = verify_query(package, query)
     target = [binders, [g for g in guards if retained(g)]]
-    coarse_forbid = [entry for entry in forbidden if entry[1] in visible]
+    # The contact model retains rules and their bindings, but has no state slots or compartments.
+    coarse_forbid = [entry for entry in forbidden if entry[0] in (0, 3) and entry[1] in visible]
     inner = pack(1, [dg(parse(coarse, 0)[0]), quantifier, target, coarse_forbid, limits], 3)
     cq = pack(1, [dg(coarse), inner])
 

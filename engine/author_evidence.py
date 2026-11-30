@@ -24,15 +24,16 @@ def source_record(sid, text):
 
 
 def lower_evidence(model, core, claims):
-    kinds = {}
+    evidence_ids = {}
     rules = {row[1]: row for row in core[8]}
-    for source, kind, stance, target in model.citations:
-        key = (source, kind)
-        if key not in kinds:
+    for source, kind, stance, target, scope in model.citations:
+        key = (source, kind, scope)
+        if key not in evidence_ids:
             eid = len(core[0][3]) + 1
-            kinds[key] = eid
-            core[0][3].append([eid, KINDS.index(kind), source, "", []])
-        eid = kinds[key]
+            evidence_ids[key] = eid
+            guards = [[0, slot, value] for slot, value in scope]
+            core[0][3].append([eid, KINDS.index(kind), source, "", guards])
+        eid = evidence_ids[key]
         if target[0] == "rule":
             targets = [[1, rid] for rid, (name, _) in model.compiled_rules.items() if name == target[1]]
             if not targets:
