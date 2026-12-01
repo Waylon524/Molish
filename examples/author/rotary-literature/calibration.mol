@@ -1,0 +1,10 @@
+# Reported refits of the E. coli H+/ATP ratio at the two intercepts in Fig. 3.
+model SharedCalibration
+entities Preparation = Ecoli
+source Steigmiller2008 = literature "PNAS" "Fig. 3" "2008" "https://doi.org/10.1073/pnas.0708356105"
+counter LowFit of Ecoli unit tenth_H_per_ATP max 100 readonly
+counter HighFit of Ecoli unit tenth_H_per_ATP max 100 readonly
+state Fit of Ecoli = unchecked, bracketed
+rule register_bracket when LowFit > 0 & LowFit < 40 & HighFit > 40 -> set(Fit, bracketed)
+query brackets_four = is(Fit, bracketed)
+expect reachable brackets_four

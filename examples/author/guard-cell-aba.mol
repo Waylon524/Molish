@@ -1,0 +1,43 @@
+# Arabidopsis guard-cell OST1 branch, with ABA and the net anion driving force
+# clamped independently. Opening represents activation of SLAC1 by phosphorylation.
+# One transferable unit records net outward movement. At electrochemical balance
+# the model allows channel opening and contributes zero net outward movement.
+# The PYR1/PP2C/OST1 core was reconstituted in oocytes (PMID 22689970);
+# OST1 and ABI1 regulate SLAC1 activity (PMID 19955405). Parallel Ca-dependent
+# kinases, membrane-voltage feedback, water loss and stomatal aperture are omitted.
+model GuardCellABA
+entities Compartment = Cytosol, Apoplast
+entities Protein = ABI1, OST1, SLAC1
+state ABA of Cytosol readonly = absent, present
+state Drive of Cytosol readonly = balanced, outward
+state Phosphatase of ABI1 = active, inhibited
+state Kinase of OST1 = inactive, active
+state Gate of SLAC1 = shut, open
+counter Inside of Cytosol unit anion max 1
+counter Outside of Apoplast unit anion max 1
+initial Inside = 1
+initial case default
+initial case is(ABA, present)
+initial case is(Drive, outward)
+initial case is(ABA, present) & is(Drive, outward)
+
+rule inhibit_abi1 when is(ABA, present) & is(Phosphatase, active) -> set(Phosphatase, inhibited)
+rule activate_ost1 when is(Phosphatase, inhibited) & is(Kinase, inactive) -> set(Kinase, active)
+rule open_slac1 when is(Kinase, active) & is(Gate, shut) -> set(Gate, open)
+rule net_efflux when is(Gate, open) & is(Drive, outward) & Inside >= 1 -> decrease Inside by 1 & increase Outside by 1
+
+query opened = is(Gate, open)
+query exported = Outside >= 1
+query each every_case_exports = Outside >= 1
+query opened_without_flux = opened without net_efflux
+query no_ost1 = exported without activate_ost1
+invariant no_net_at_balance = not (is(Drive, balanced) & Outside >= 1)
+invariant pool_conserved = not (Inside + Outside != 1)
+expect reachable opened
+expect reachable exported
+expect unreachable exported when initial is(ABA, absent)
+expect unreachable exported when initial is(ABA, present) & is(Drive, balanced)
+expect reachable exported when initial is(ABA, present) & is(Drive, outward)
+expect unreachable every_case_exports
+expect reachable opened_without_flux
+expect unreachable no_ost1

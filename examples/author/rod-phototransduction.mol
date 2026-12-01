@@ -1,0 +1,34 @@
+# One flash in a vertebrate rod outer segment. Gate denotes effective CNG
+# conductance. cGMP levels 0, 1, 2 are ordinal bands, with 0 the low band.
+# One event ends pigment/G protein/PDE6 activity. Net cGMP restoration is
+# followed after shutoff; overlapping synthesis, diffusion and rates are omitted.
+# Transducin/PDE6: PMID 6264430; CNG: PMID 2578616; cyclase: PMID 12367508.
+model RodPhototransduction
+entities Compartment = RodOuterSegment
+state Pigment of RodOuterSegment = dark, excited, spent
+state Transducin of RodOuterSegment = GDP, GTP
+state PDE6 of RodOuterSegment = basal, active
+state Gate of RodOuterSegment = conducting, suppressed
+counter cGMP of RodOuterSegment unit level max 2
+initial cGMP = 2
+
+rule flash when is(Pigment, dark) -> set(Pigment, excited)
+rule exchange when is(Pigment, excited) & is(Transducin, GDP) -> set(Transducin, GTP)
+rule activate when is(Transducin, GTP) & is(PDE6, basal) -> set(PDE6, active)
+rule hydrolyse when is(PDE6, active) & cGMP >= 1 -> decrease cGMP by 1
+rule close when is(Gate, conducting) & cGMP == 0 -> set(Gate, suppressed)
+rule shutoff when is(PDE6, active) -> set(Pigment, spent) & set(Transducin, GDP) & set(PDE6, basal)
+rule replenish when is(Pigment, spent) & cGMP < 2 -> increase cGMP by 1
+rule reopen when is(Gate, suppressed) & cGMP >= 1 -> set(Gate, conducting)
+
+query response = is(Gate, suppressed)
+query blocked = response without hydrolyse
+query full_cycle = sequence flash then exchange then activate then hydrolyse then close then shutoff then replenish then reopen
+query before_reopening = is(Gate, suppressed) & cGMP >= 1
+query early_close = occurs close when (cGMP >= 1) >= 1
+invariant needs_hydrolysis = not (occurs close >= 1 & occurs hydrolyse == 0)
+expect reachable response
+expect unreachable blocked
+expect reachable full_cycle
+expect reachable before_reopening
+expect unreachable early_close

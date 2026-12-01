@@ -1,0 +1,100 @@
+{
+  "version": 2,
+  "model": "RotaryRegistrations",
+  "readouts": [
+    {
+      "id": "A",
+      "source": "Kubo2023",
+      "figure": "Table 1, Guo structure rows",
+      "query": "measured_register",
+      "whenInitial": "all",
+      "reference": {
+        "external": "PS3 state A, after alignment on Fo subunit a"
+      },
+      "readout": "PS3 c-ring position A",
+      "window": "Three classified cryo-EM structures",
+      "unit": "degree",
+      "frame": "Fo_subunit_a_with_A_zero",
+      "values": {
+        "sample": 0
+      },
+      "outcome": "measured",
+      "sources": [
+        "Guo2019"
+      ]
+    },
+    {
+      "id": "B",
+      "source": "Kubo2023",
+      "figure": "Table 1, Guo structure rows",
+      "query": "measured_register",
+      "whenInitial": "all",
+      "reference": {
+        "external": "PS3 state A, after alignment on Fo subunit a"
+      },
+      "readout": "PS3 c-ring position B",
+      "window": "Three classified cryo-EM structures",
+      "unit": "degree",
+      "frame": "Fo_subunit_a_with_A_zero",
+      "values": {
+        "sample": "108.0"
+      },
+      "outcome": "measured",
+      "sources": [
+        "Guo2019"
+      ]
+    },
+    {
+      "id": "C",
+      "source": "Kubo2023",
+      "figure": "Table 1, Guo structure rows",
+      "query": "measured_register",
+      "whenInitial": "all",
+      "reference": {
+        "external": "PS3 state A, after alignment on Fo subunit a"
+      },
+      "readout": "PS3 c-ring position C",
+      "window": "Three classified cryo-EM structures",
+      "unit": "degree",
+      "frame": "Fo_subunit_a_with_A_zero",
+      "values": {
+        "sample": "247.7"
+      },
+      "outcome": "measured",
+      "sources": [
+        "Guo2019"
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "counter": "AngleA",
+      "whenInitial": "all",
+      "take": "A.sample",
+      "unit": "degree",
+      "frame": "Fo_subunit_a_with_A_zero",
+      "targetUnit": "tenth_degree",
+      "scale": 10
+    },
+    {
+      "counter": "AngleB",
+      "whenInitial": "all",
+      "take": "B.sample",
+      "minus": "A.sample",
+      "unit": "degree",
+      "frame": "Fo_subunit_a_with_A_zero",
+      "targetUnit": "tenth_degree",
+      "scale": 10
+    },
+    {
+      "counter": "AngleC",
+      "whenInitial": "all",
+      "take": "C.sample",
+      "minus": "A.sample",
+      "unit": "degree",
+      "frame": "Fo_subunit_a_with_A_zero",
+      "targetUnit": "tenth_degree",
+      "scale": 10
+    }
+  ]
+}

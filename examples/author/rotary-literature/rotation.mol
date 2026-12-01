@@ -1,0 +1,46 @@
+# Within-sector quantities are coordinates relative to the ATP-binding dwell.
+# Records from Fo are relative to subunit a; preparation and measurement stay distinct.
+model RotationEvidence
+entities Trial = HumanHydrolysis, BovineHydrolysis, EcoliSynthesis, EcoliMgADP
+entities Finding = Sector120, Early65, Late90, Early10to20, Late80, AMPPNP76, CRelativeA36, GammaRelativeHeadSame, ShortLevelsMissed, PeripheralStalkFlex
+static observed(Trial, Finding)
+
+source Suzuki2014 = literature "Nature Chemical Biology" "10.1038/nchembio.1635" "2014" "https://doi.org/10.1038/nchembio.1635"
+source Kobayashi2020 = literature "PNAS" "10.1073/pnas.1909407117" "2020" "https://doi.org/10.1073/pnas.1909407117"
+source Duser2009 = literature "EMBO Journal" "10.1038/emboj.2009.213" "2009" "https://doi.org/10.1038/emboj.2009.213"
+source Sobti2020 = literature "Nature Communications" "10.1038/s41467-020-16387-2" "2020" "https://doi.org/10.1038/s41467-020-16387-2"
+
+fact observed(HumanHydrolysis, Sector120) & observed(HumanHydrolysis, Early65) & observed(HumanHydrolysis, Late90)
+claim Suzuki2014 observation supports fact observed(HumanHydrolysis, Sector120)
+claim Suzuki2014 literature supports fact observed(HumanHydrolysis, Early65)
+claim Suzuki2014 literature supports fact observed(HumanHydrolysis, Late90)
+
+fact observed(BovineHydrolysis, Sector120) & observed(BovineHydrolysis, Early10to20) & observed(BovineHydrolysis, Late80) & observed(BovineHydrolysis, AMPPNP76)
+claim Kobayashi2020 observation supports fact observed(BovineHydrolysis, Sector120)
+claim Kobayashi2020 literature supports fact observed(BovineHydrolysis, Early10to20)
+claim Kobayashi2020 literature supports fact observed(BovineHydrolysis, Late80)
+claim Kobayashi2020 observation supports fact observed(BovineHydrolysis, AMPPNP76)
+
+fact observed(EcoliSynthesis, CRelativeA36) & observed(EcoliSynthesis, ShortLevelsMissed)
+claim Duser2009 literature supports fact observed(EcoliSynthesis, CRelativeA36)
+claim Duser2009 literature supports fact observed(EcoliSynthesis, ShortLevelsMissed)
+
+fact observed(EcoliMgADP, CRelativeA36) & observed(EcoliMgADP, GammaRelativeHeadSame) & observed(EcoliMgADP, PeripheralStalkFlex)
+claim Sobti2020 observation supports fact observed(EcoliMgADP, CRelativeA36)
+claim Sobti2020 observation supports fact observed(EcoliMgADP, GammaRelativeHeadSame)
+claim Sobti2020 observation supports fact observed(EcoliMgADP, PeripheralStalkFlex)
+
+query human_landmarks = observed(HumanHydrolysis, Early65) & observed(HumanHydrolysis, Late90)
+query bovine_landmarks = observed(BovineHydrolysis, Early10to20) & observed(BovineHydrolysis, Late80)
+query bovine_stall = observed(BovineHydrolysis, AMPPNP76)
+query optical_pitch = observed(EcoliSynthesis, CRelativeA36) & observed(EcoliSynthesis, ShortLevelsMissed)
+query rigid_lock_counterexample = observed(EcoliMgADP, CRelativeA36) & observed(EcoliMgADP, GammaRelativeHeadSame) & observed(EcoliMgADP, PeripheralStalkFlex)
+query same_sector_distinct_phases(h: Trial, b: Trial) = observed(h, Sector120) & observed(b, Sector120) & observed(h, Early65) & observed(b, Early10to20) & h != b
+query two_readouts_one_pitch = observed(EcoliSynthesis, CRelativeA36) & observed(EcoliMgADP, CRelativeA36)
+expect reachable human_landmarks
+expect reachable bovine_landmarks
+expect reachable bovine_stall
+expect reachable optical_pitch
+expect reachable rigid_lock_counterexample
+expect reachable same_sector_distinct_phases
+expect reachable two_readouts_one_pitch

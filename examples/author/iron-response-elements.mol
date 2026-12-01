@@ -1,0 +1,30 @@
+# Two iron-response snapshots and a control that independently varies the two sites.
+# The TfR1 3' IRE cluster is one effective protected region. Only the
+# IRP-sensitive initiation and rapid-decay routes are followed in this episode.
+# Ferritin initiation: PMID 8070415. TfR1 IREs and turnover: PMID 2583116.
+model IronResponseElements
+entities Cell = Cytoplasm
+entities Transcript = FerritinRNA, TfR1RNA
+entities Region = Ferritin_5primeIRE, TfR1_3primeIREs
+state Iron of Cytoplasm readonly = low, high
+state Occupancy of Region = free, IRP_bound
+state Translation of FerritinRNA = waiting, initiated
+state Integrity of TfR1RNA = intact, decayed
+initial case is(Iron, low) & is(Occupancy, Ferritin_5primeIRE, IRP_bound) & is(Occupancy, TfR1_3primeIREs, IRP_bound)
+initial case is(Iron, high)
+# Diagnostic control: the ferritin site is free, but the TfR1 region stays protected.
+initial case is(Iron, high) & is(Occupancy, TfR1_3primeIREs, IRP_bound)
+
+rule start_ferritin when is(Occupancy, Ferritin_5primeIRE, free) & is(Translation, waiting) -> set(Translation, initiated)
+rule degrade_tfr when is(Occupancy, TfR1_3primeIREs, free) & is(Integrity, intact) -> set(Integrity, decayed)
+
+query ferritin_starts = is(Translation, initiated)
+query each starts_in_each = is(Translation, initiated)
+query tfr_decays = is(Integrity, decayed)
+query protected = all is(Occupancy, Region, IRP_bound)
+invariant blocked_start = not (is(Occupancy, Ferritin_5primeIRE, IRP_bound) & is(Translation, initiated))
+invariant protected_tfr = not (is(Occupancy, TfR1_3primeIREs, IRP_bound) & is(Integrity, decayed))
+expect reachable ferritin_starts
+expect unreachable starts_in_each
+expect reachable tfr_decays
+expect reachable protected

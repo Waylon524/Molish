@@ -12,6 +12,16 @@ def natural(text):
     return int(text)
 
 
+def event_count_cap(comparison, threshold):
+    if (type(comparison) is not int or comparison not in range(6)
+            or type(threshold) is not int or not 0 <= threshold < 2**32):
+        raise ValueError("TEMPORAL_COUNT: expected a comparison with an unsigned 32-bit threshold")
+    cap = threshold + int(comparison in (0, 1, 3, 4))
+    if cap >= 2**32:
+        raise ValueError(f"TEMPORAL_COUNT_OVERFLOW: occurs {COMPARISONS[comparison]} needs a threshold below 4294967295")
+    return cap
+
+
 @dataclass(frozen=True)
 class Counter:
     id: int

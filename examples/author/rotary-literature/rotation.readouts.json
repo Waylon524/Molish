@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "model": "RotationEvidence",
+  "readouts": [{
+    "id": "bovine_amp_pnp_stall",
+    "source": "Kobayashi2020",
+    "figure": "Fig. 5A-B, 27 molecules, buffer exchange",
+    "query": "bovine_stall",
+    "whenInitial": "all",
+    "reference": {"external": "Nearest preceding bovine ATP-binding dwell, defined as zero for the same molecule"},
+    "readout": "Positive angular displacement from ATP-binding dwell to AMP-PNP stall",
+    "window": "Binding at 100 nM ATP; then 500 nM AMP-PNP plus 100 nM ATP; stall lasting over 4 min",
+    "unit": "degree",
+    "values": {"sample": 76, "reference": 0},
+    "outcome": "higher"
+  }]
+}

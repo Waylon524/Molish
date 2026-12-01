@@ -1,0 +1,65 @@
+# A second, ordinary-light pulse in an intact green leaf, normal antenna background.
+# Pigment means a pre-agreed threshold of functionally available de-epoxidized
+# xanthophyll, not whole-leaf HPLC zeaxanthin. Fast denotes qE amplitude class.
+model SecondPulseQE
+entities Tissue = Leaf
+state Ascorbate of Leaf readonly = adequate, low
+state Acidification of Leaf readonly = permissive, blocked
+state PsbS of Leaf readonly = functional, absent
+state VDE of Leaf readonly = functional, absent
+state Pigment of Leaf = poor, retained
+state Lumen of Leaf = relaxed, acidic
+state Fast of Leaf = off, basal, enhanced
+
+# Factorial of four binary inputs plus an ordinary npq1-like reference.
+initial case default
+initial case is(Ascorbate, low)
+initial case is(Pigment, retained)
+initial case is(Ascorbate, low) & is(Pigment, retained)
+initial case is(Acidification, blocked)
+initial case is(Ascorbate, low) & is(Acidification, blocked)
+initial case is(Pigment, retained) & is(Acidification, blocked)
+initial case is(Ascorbate, low) & is(Pigment, retained) & is(Acidification, blocked)
+initial case is(PsbS, absent)
+initial case is(Ascorbate, low) & is(PsbS, absent)
+initial case is(Pigment, retained) & is(PsbS, absent)
+initial case is(Ascorbate, low) & is(Pigment, retained) & is(PsbS, absent)
+initial case is(Acidification, blocked) & is(PsbS, absent)
+initial case is(Ascorbate, low) & is(Acidification, blocked) & is(PsbS, absent)
+initial case is(Pigment, retained) & is(Acidification, blocked) & is(PsbS, absent)
+initial case is(Ascorbate, low) & is(Pigment, retained) & is(Acidification, blocked) & is(PsbS, absent)
+initial case is(VDE, absent)
+
+rule reilluminate when is(Acidification, permissive) & is(Lumen, relaxed) -> set(Lumen, acidic)
+rule engage when is(Lumen, acidic) & is(PsbS, functional) & is(Fast, off) -> set(Fast, basal)
+# VDE can still turn over with low ascorbate. These transitions have no rates.
+rule build_pool when is(Lumen, acidic) & is(VDE, functional) & is(Pigment, poor) -> set(Pigment, retained)
+rule amplify when is(Fast, basal) & is(Pigment, retained) & is(Ascorbate, adequate) -> set(Fast, enhanced)
+rule amplify_low when is(Fast, basal) & is(Pigment, retained) & is(Ascorbate, low) -> set(Fast, enhanced)
+
+source Li2000 = literature "Nature" "ordinary leaf PsbS phenotype" "2000" "https://doi.org/10.1038/35000131"
+source Muller2002 = literature "Plant Physiology" "ascorbate and VDE" "2002" "https://pubmed.ncbi.nlm.nih.gov/11891252/"
+source Alternatives = human "Molish trial" "conditional early amplitude hypotheses" "1" "urn:molish:npq:second-pulse"
+claim Li2000 literature supports rule engage
+claim Muller2002 literature supports rule build_pool
+claim Alternatives assumption supports rule amplify
+claim Alternatives assumption supports rule amplify_low
+
+query basal = is(Fast, basal)
+query basal_extra = basal without amplify_low
+query enhanced = is(Fast, enhanced)
+# Window ends at the first new effective pigment increment. Independent of minutes.
+query pool_only = enhanced without build_pool
+# Rival hypothesis: even with adequate retained pigment, low ascorbate marks
+# another limit on early amplitude. Its molecular cause is left unspecified.
+query extra_limit = enhanced without build_pool, amplify_low
+
+expect reachable basal when initial is(PsbS, functional) & is(Acidification, permissive)
+expect unreachable basal when initial is(PsbS, absent)
+expect unreachable basal when initial is(Acidification, blocked)
+expect reachable pool_only when initial is(Ascorbate, adequate) & is(Pigment, retained) & is(Acidification, permissive) & is(PsbS, functional)
+expect reachable extra_limit when initial is(Ascorbate, adequate) & is(Pigment, retained) & is(Acidification, permissive) & is(PsbS, functional)
+expect unreachable pool_only when initial is(Pigment, poor)
+expect unreachable pool_only when initial is(PsbS, absent)
+expect unreachable pool_only when initial is(Acidification, blocked)
+expect unreachable enhanced when initial is(VDE, absent)

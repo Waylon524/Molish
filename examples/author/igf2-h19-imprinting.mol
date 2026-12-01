@@ -1,0 +1,33 @@
+# Mouse fetal endoderm. One active downstream enhancer region per homolog.
+# The inherited ICR and paternal H19 promoter states are inputs. Initiation
+# records one possible transcription event per allele, with no RNA kinetics.
+# Endoderm enhancer sharing: Leighton et al. (1995), PMID 7544754.
+# Methylation-sensitive CTCF boundary: Bell and Felsenfeld (2000), PMID 10839546.
+model Igf2H19Imprinting
+
+entities Homolog = Maternal, Paternal
+entities Promoter = H19_M, H19_P, Igf2_M, Igf2_P
+static in_cis(Promoter, Homolog)
+static h19(Promoter)
+static igf2(Promoter)
+fact in_cis(H19_M, Maternal) & in_cis(H19_P, Paternal) & in_cis(Igf2_M, Maternal) & in_cis(Igf2_P, Paternal)
+fact h19(H19_M) & h19(H19_P) & igf2(Igf2_M) & igf2(Igf2_P)
+
+state ICR of Homolog = unmethylated_CTCF_bound, methylated_uninsulated
+state Enhancer of Homolog = active, off
+state Competence of Promoter = competent, silent
+state Output of Promoter = idle, initiated
+initial is(ICR, Paternal, methylated_uninsulated) & is(Competence, H19_P, silent)
+
+template initiate(p: entity, c: entity) when is(Enhancer, c, active) & is(Competence, p, competent) & is(Output, p, idle) -> set(Output, p, initiated)
+rule start_h19(p: Promoter, c: Homolog) = initiate(p, c) when in_cis(p, c) & h19(p)
+rule start_igf2(p: Promoter, c: Homolog) = initiate(p, c) when in_cis(p, c) & igf2(p) & is(ICR, c, methylated_uninsulated)
+
+query both_genes(h: Promoter, i: Promoter) = h19(h) & igf2(i) & is(Output, h, initiated) & is(Output, i, initiated)
+query maternal_h19 = is(Output, H19_M, initiated)
+query paternal_igf2 = is(Output, Igf2_P, initiated)
+query parental_pair = is(Output, H19_M, initiated) & is(Output, Igf2_P, initiated)
+invariant maternal_igf2_silent = not (is(Output, Igf2_M, initiated))
+invariant paternal_h19_silent = not (is(Output, H19_P, initiated))
+expect reachable both_genes
+expect reachable parental_pair

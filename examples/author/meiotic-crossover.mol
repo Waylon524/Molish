@@ -1,0 +1,28 @@
+# One interval in a replicated AB/ab yeast bivalent. The proximal marker
+# identifies each homolog. Allow one nonsister crossover between the markers.
+# Both markers lie outside any conversion tract; chromosome segregation is implicit.
+# All four products were genotyped in Mancera et al., doi:10.1038/nature07135.
+model MeioticCrossover
+entities Chromatid = M1, M2, P1, P2
+entities Pair = Bivalent
+entities Allele = A, a
+static proximal(Chromatid, Allele)
+fact proximal(M1, A) & proximal(M2, A) & proximal(P1, a) & proximal(P2, a)
+state Distal of Chromatid = B, b
+state Exchange of Bivalent = pending, complete
+initial is(Distal, P1, b) & is(Distal, P2, b)
+
+rule crossover(m: Chromatid, p: Chromatid) when is(Exchange, pending) & proximal(m, A) & proximal(p, a) & is(Distal, m, B) & is(Distal, p, b) -> set(Distal, m, b) & set(Distal, p, B) & set(Exchange, complete)
+
+# One tetratype has both recombinant haplotypes (Ab, aB) and both parental ones (AB, ab).
+query tetratype(m: Chromatid, p: Chromatid, u: Chromatid, v: Chromatid) = proximal(m, A) & is(Distal, m, b) & proximal(p, a) & is(Distal, p, B) & proximal(u, A) & is(Distal, u, B) & proximal(v, a) & is(Distal, v, b)
+query no_exchange = tetratype without crossover
+expect reachable tetratype
+expect unreachable no_exchange
+
+# The count and the two explicit three-member checks express the same 2:2 ratio.
+invariant balanced = not (count(x: Chromatid where is(Distal, x, B)) != 2)
+invariant no_three_B(x: Chromatid, y: Chromatid, z: Chromatid) = not (x != y & x != z & y != z & is(Distal, x, B) & is(Distal, y, B) & is(Distal, z, B))
+invariant no_three_b(x: Chromatid, y: Chromatid, z: Chromatid) = not (x != y & x != z & y != z & is(Distal, x, b) & is(Distal, y, b) & is(Distal, z, b))
+invariant maternal_exchanged(m: Chromatid, p: Chromatid) = not (occurs crossover(m, p) >= 1 & is(Distal, m, B))
+invariant paternal_exchanged(m: Chromatid, p: Chromatid) = not (occurs crossover(m, p) >= 1 & is(Distal, p, b))

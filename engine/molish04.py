@@ -3,6 +3,8 @@ from math import gcd
 from conservation import counter_disequality, preserving_rules
 from finite03 import Engine, cbor, make_state
 from key_conflict import check_key_conflict
+from member_count import OP as COUNT_MEMBERS, VERSION as MEMBER_VERSION, has_member_count, validate_member_count
+from temporal_bindings import EVENT_VERSION, HISTORY_OPS
 from unwritten import WriterIndex, writer_restrictions
 from proof_chain import check_chain
 
@@ -11,6 +13,9 @@ CASE_VERSION = {0: 4, 1: 4, 2: 5, 3: 6, 4: 7, 5: 8}
 
 def pack(kind,body,v=4):return cbor(["Molish",0,v,kind,body])
 def dg(x):return sha256(x).digest()
+
+# All canonical query envelopes start with this array header and four fixed items.
+TEMPORAL_QUERY_PREFIX = tuple(pack(1, [], version)[:-1] for version in (9, 10, MEMBER_VERSION, EVENT_VERSION))
 
 def decode_cbor(blob):
     pos=0
@@ -110,11 +115,30 @@ def model04(core,roots=(),expanded=(),sources=(),claims=()):
     return pack(0,[pack(0,core,3),list(roots),list(expanded),list(sources),list(claims)])
 def make_query(m,target,forbid=()):
     core=parse(m,0)[0]
-    return pack(1,[dg(m),pack(1,[dg(core),0,target,list(forbid),[24,512,3000,4096]],3)])
+    return pack(1,[dg(m),pack_state_query(dg(core),0,target,list(forbid),[24,512,3000,4096])])
+
+def pack_state_query(core_digest, quantifier, target, forbid, limits):
+    version = MEMBER_VERSION if has_member_count(target) else 3
+    return pack(1, [core_digest, quantifier, target, forbid, limits], version)
+
 def verify_query(m,q):
+    if q.startswith(TEMPORAL_QUERY_PREFIX):
+        from author_temporal import verify_temporal_query
+        return verify_temporal_query(m, q)
     mb,qb=parse(q,1);c=parse(m,0)[0]
-    if mb!=dg(m) or parse(qb,1,3)[0]!=dg(c):raise ValueError("QUERY_BINDING")
-    return parse(qb,1,3)
+    version = MEMBER_VERSION if qb.startswith(pack(1, [], MEMBER_VERSION)[:-1]) else 3
+    body = parse(qb, 1, version)
+    if mb!=dg(m) or body[0]!=dg(c):raise ValueError("QUERY_BINDING")
+    if any(g[0] in HISTORY_OPS for g in body[2][1]):
+        raise ValueError("TEMPORAL_QUERY_VERSION")
+    if has_member_count(body[2]) != (version == MEMBER_VERSION):
+        raise ValueError("MEMBER_QUERY_VERSION")
+    if version == MEMBER_VERSION:
+        engine = Engine(parse(c, 0, 3))
+        for guard in body[2][1]:
+            if guard[0] == COUNT_MEMBERS:
+                validate_member_count(engine, body[2][0], guard)
+    return body
 
 def make_result(m,q,start,events,target_binding=(),aggregate=0):
     nested=parse(q,1)[1]
@@ -144,39 +168,61 @@ def get_case(m,q,r,wanted):
     return states, events, verdict
 
 def replay_witness(m,q,r,wanted):
+    if q.startswith(TEMPORAL_QUERY_PREFIX):
+        from author_temporal import verify_temporal_case
+        engine, kind, proof = verify_temporal_case(m, q, r, wanted)
+        if kind != 0:
+            raise ValueError("NO_WITNESS")
+        states, events, verdict, binding = proof
+        return [engine.biological(state) for state in states], events, verdict, binding
     qq, verdict, (start, kind, proof) = result_case(m, q, r, wanted)
     if kind != 0:
         raise ValueError("NO_WITNESS")
     events, goalbind = proof
-    eng=Engine(parse(parse(m,0)[0],0,3))
-    s=make_state(start)
-    if s not in eng.start:raise ValueError("INITIAL")
-    states=[s]
-    for rule,b,delta in events:
-        nxt=eng.step(s,rule,b,qq[3])
-        if nxt is None or nxt[1]!=delta:raise ValueError("TRACE")
-        s=nxt[0];states.append(s)
-    if not eng.binding_in_domain(qq[2][0],goalbind) or not eng.guards(s,qq[2][1],goalbind):
-        raise ValueError("GOAL")
+    engine = Engine(parse(parse(m, 0)[0], 0, 3))
+    states = check_witness_steps(engine, make_state(start), events, goalbind, qq[2], qq[3])
     return states, events, verdict, goalbind
 
+def check_witness_steps(engine, start, events, binding, target, forbid):
+    if start not in engine.start:
+        raise ValueError("INITIAL")
+    states = [start]
+    for rule, args, delta in events:
+        if rule not in engine.rules:
+            raise ValueError("TRACE")
+        step = engine.step(states[-1], rule, args, forbid)
+        if step is None or step[1] != delta:
+            raise ValueError("TRACE")
+        states.append(step[0])
+    if not engine.binding_in_domain(target[0], binding) or not engine.guards(states[-1], target[1], binding):
+        raise ValueError("GOAL")
+    return states
+
 def verify_closure(model, query, result, case_id):
+    if query.startswith(TEMPORAL_QUERY_PREFIX):
+        from author_temporal import verify_temporal_case
+        _, kind, proof = verify_temporal_case(model, query, result, case_id)
+        if kind != 1:
+            raise ValueError("NO_CLOSURE")
+        return proof
     query_body, _, (initial, kind, proof) = result_case(model, query, result, case_id)
     if kind != 1:
         raise ValueError("NO_CLOSURE")
     engine = Engine(parse(parse(model, 0)[0], 0, 3))
-    start = make_state(initial)
-    states = [make_state(state) for state in proof]
+    return check_closure_states(engine, make_state(initial), proof, query_body[2], query_body[3])
+
+def check_closure_states(engine, start, proof, target, forbid, *, decode_state=make_state):
+    states = [decode_state(state) for state in proof]
     members = set(states)
     if start not in engine.start or start not in members or states != sorted(members):
         raise ValueError("CLOSURE_STATES")
-    binders, conditions = query_body[2]
+    binders, conditions = target
     for state in states:
         if not engine.valid(state):
             raise ValueError("CLOSURE_STATES")
         if any(engine.guards(state, conditions, binding) for binding in engine.domain_bindings(binders)):
             raise ValueError("CLOSURE_TARGET")
-        if any(successor not in members for successor, _ in engine.edges(state, query_body[3])):
+        if any(successor not in members for successor, _ in engine.edges(state, forbid)):
             raise ValueError("CLOSURE_EDGE")
     return states
 

@@ -1,0 +1,13 @@
+# Two tracked copies within one complex. The marking rule illustrates a readout.
+# The model abstracts the other subunits and the chemistry of tagging.
+model SubunitReadout
+entities Subunit = Beta1, Beta2
+entities Assembly = Head
+state Label of Subunit = clear, marked
+static part_of(Subunit, Assembly)
+fact part_of(Beta1, Head) & part_of(Beta2, Head)
+rule mark(s: Subunit) when is(Label, s, clear) -> set(Label, s, marked)
+
+query two_marked = is(Label, Beta1, marked) & is(Label, Beta2, marked)
+query tagged(s: Subunit, c: Assembly) = is(Label, s, marked) & part_of(s, c)
+expect reachable two_marked

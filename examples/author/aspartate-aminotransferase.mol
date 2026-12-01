@@ -1,0 +1,29 @@
+# One aspartate, one 2-oxoglutarate and one B6 cofactor. An amino nitrogen
+# on AspCarbon, B6 or GluCarbon denotes aspartate, PMP or glutamate there.
+# Unoccupied, those sites denote oxaloacetate, PLP or 2-oxoglutarate.
+# Outside is an inert bookkeeping site. The second case starts with PMP
+# aminated in an earlier turnover. The episode follows the forward direction.
+# Mitochondrial AspAT structure and mechanism: doi:10.1016/0022-2836(84)90333-4.
+model AspartateAminotransferase
+entities Nitrogen = N15, N14
+entities Site = AspCarbon, B6, GluCarbon, Outside
+dynamic amino(Nitrogen, Site) key(1) key(2)
+initial amino(N15, AspCarbon)
+initial case amino(N14, Outside)
+initial case amino(N14, B6)
+
+rule take(n: Nitrogen) when amino(n, AspCarbon) & none amino(_, B6) -> remove amino(n, AspCarbon) & add amino(n, B6)
+rule give(n: Nitrogen) when amino(n, B6) & none amino(_, GluCarbon) -> remove amino(n, B6) & add amino(n, GluCarbon)
+
+query product(n: Nitrogen) = amino(n, GluCarbon)
+query product_without_take = product without take
+query tagged = amino(N15, GluCarbon)
+query tagged_without_take = tagged without take
+query through_b6(n: Nitrogen) = sequence take(n) then give(n) & amino(n, GluCarbon)
+invariant nitrogen_retained(n: Nitrogen) = not (none amino(n, _))
+invariant tagged_via_cofactor = not (amino(N15, GluCarbon) & occurs give(N15) == 0)
+expect reachable product
+expect reachable product_without_take
+expect reachable tagged
+expect unreachable tagged_without_take
+expect reachable through_b6

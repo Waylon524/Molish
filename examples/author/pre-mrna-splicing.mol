@@ -1,0 +1,30 @@
+# Forward splicing of a single intron in an assembled spliceosome.
+# Each linkage tracks the exchanged ribose oxygen at a splice-site phosphate.
+# The rest of the RNA backbone is implicit. Stop before debranching or disassembly.
+# Ruskin et al., Cell (1984), https://pubmed.ncbi.nlm.nih.gov/6088074/
+model PreMRNASplicing
+entities Oxygen = Exon1O3, BranchAO2, IntronO3
+entities Phosphate = IntronP5, Exon2P5
+dynamic linkage(Oxygen, Phosphate) key(1) key(2)
+initial linkage(Exon1O3, IntronP5) & linkage(IntronO3, Exon2P5)
+
+rule branch when linkage(Exon1O3, IntronP5) & none linkage(BranchAO2, _) -> remove linkage(Exon1O3, IntronP5) & add linkage(BranchAO2, IntronP5)
+rule ligate when none linkage(Exon1O3, _) & linkage(BranchAO2, IntronP5) & linkage(IntronO3, Exon2P5) -> remove linkage(IntronO3, Exon2P5) & add linkage(Exon1O3, Exon2P5)
+
+query intermediate = linkage(BranchAO2, IntronP5) & linkage(IntronO3, Exon2P5) & none linkage(Exon1O3, _)
+query joined_exons = linkage(Exon1O3, Exon2P5)
+query without_branch = joined_exons without branch
+query intermediate_without_ligation = intermediate without ligate
+invariant lariat_at_ligation = not (linkage(Exon1O3, Exon2P5) & not linkage(BranchAO2, IntronP5))
+invariant each_phosphate_linked(p: Phosphate) = not (none linkage(_, p))
+expect reachable intermediate
+expect reachable joined_exons
+expect unreachable without_branch
+expect reachable intermediate_without_ligation
+
+query both_steps = sequence branch then ligate & linkage(Exon1O3, Exon2P5)
+query repeated_branch = occurs branch >= 2
+invariant ordered = not (sequence ligate then branch)
+invariant ligation_needs_branch = not (occurs ligate >= 1 & occurs branch == 0)
+expect reachable both_steps
+expect unreachable repeated_branch

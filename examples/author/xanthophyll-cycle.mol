@@ -1,0 +1,31 @@
+# Two pigments in a leaf thylakoid. Pulses repeat. The lumen condition is the
+# input; conversion steps describe idealized net directions in each regime.
+# V = violaxanthin, A = antheraxanthin, Z = zeaxanthin. Light intensity,
+# reaction rates, ascorbate supply, and the amplitude of NPQ are not modeled.
+# Arabidopsis mutants: PMID 9668132. Epoxidation intermediate: PMID 16473664.
+model XanthophyllCycle
+entities Compartment = Lumen
+entities Pigment = X1, X2
+state Acidity of Lumen = relaxed, acidic
+state Form of Pigment = V, A, Z
+
+rule acidify when is(Acidity, relaxed) -> set(Acidity, acidic)
+rule relax when is(Acidity, acidic) -> set(Acidity, relaxed)
+rule de_va(p: Pigment) when is(Acidity, acidic) & is(Form, p, V) -> set(Form, p, A)
+rule de_az(p: Pigment) when is(Acidity, acidic) & is(Form, p, A) -> set(Form, p, Z)
+rule ep_za(p: Pigment) when is(Acidity, relaxed) & is(Form, p, Z) -> set(Form, p, A)
+rule ep_av(p: Pigment) when is(Acidity, relaxed) & is(Form, p, A) -> set(Form, p, V)
+
+query retained_z(p: Pigment) = is(Acidity, relaxed) & is(Form, p, Z)
+query later_synthesis(p: Pigment) = sequence relax then de_az(p)
+query relaxed_synthesis(p: Pigment) = occurs de_az(p) when (is(Acidity, relaxed)) >= 1
+query roundtrip(p: Pigment) = sequence de_va(p) then de_az(p) then ep_za(p) then ep_av(p) & is(Form, p, V)
+query no_epoxidation = roundtrip without ep_za
+query two_z = count(p: Pigment where is(Form, p, Z)) == 2
+invariant no_skipped_A(p: Pigment) = not (is(Form, p, Z) & occurs de_va(p) == 0)
+expect reachable retained_z
+expect reachable later_synthesis
+expect unreachable relaxed_synthesis
+expect reachable roundtrip
+expect unreachable no_epoxidation
+expect reachable two_z

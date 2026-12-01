@@ -1,0 +1,32 @@
+name: Distribution conformance
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  distribution:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.9', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build and check the exact distribution
+        shell: bash
+        run: |
+          python tools/build_release.py --output "$RUNNER_TEMP/release"
+          cd "$RUNNER_TEMP/release"
+          sha256sum --check -- *.sha256
+          tar -xzf molish-*.tar.gz
+          cd molish-*/
+          python tools/check_distribution.py
+          python engine/verify03.py
+          python engine/verify04.py
+          python -m unittest discover -s engine
+          python engine/export_enzyme.py | cmp - engine/enzyme-trace.json

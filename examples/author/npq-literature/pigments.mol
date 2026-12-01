@@ -1,0 +1,73 @@
+# A row is a genotype, illumination history and assay series within one paper.
+# Relative values use that paper's own controls. Unrecorded outcomes are unknown.
+model ArabidopsisPigmentEvidence
+entities Series = N98npq1, N98npq2, P98lut2, M02vtc2, M02fed, L09WT, L09npq1, L09double, P18vtc24
+entities Pigment = Zundetected, Zconstitutive, ZformsSlowly, DeEpoxImproved, BulkZlikeWT, LuteinHigh
+entities Fluorescence = InitialNPQRetained, InductionFaster, ExtentLikeWT, NPQ10sBelowWT, NPQLower, NPQImproved, QEpositive
+entities Context = AcuteNPQ, FedLeaf, QE5min, SevenDaysHL
+static pigment(Series, Pigment)
+static signal(Series, Fluorescence)
+static protocol(Series, Context)
+static higher_qE(Series, Series)
+
+source N98 = literature "Plant Cell" "PMID 9668132" "1998" "https://pubmed.ncbi.nlm.nih.gov/9668132/"
+fact pigment(N98npq1, Zundetected) & signal(N98npq1, InitialNPQRetained)
+fact pigment(N98npq2, Zconstitutive) & signal(N98npq2, InductionFaster) & signal(N98npq2, ExtentLikeWT)
+claim N98 literature supports fact pigment(N98npq1, Zundetected)
+claim N98 literature supports fact signal(N98npq1, InitialNPQRetained)
+claim N98 literature supports fact pigment(N98npq2, Zconstitutive)
+claim N98 literature supports fact signal(N98npq2, InductionFaster)
+claim N98 literature supports fact signal(N98npq2, ExtentLikeWT)
+
+source P98 = literature "PNAS" "PMID 9789087" "1998" "https://pubmed.ncbi.nlm.nih.gov/9789087/"
+fact signal(P98lut2, NPQ10sBelowWT) & protocol(P98lut2, AcuteNPQ)
+claim P98 literature supports fact signal(P98lut2, NPQ10sBelowWT)
+claim P98 literature supports fact protocol(P98lut2, AcuteNPQ)
+
+source M02 = literature "Plant Physiology" "PMID 11891252" "2002" "https://pubmed.ncbi.nlm.nih.gov/11891252/"
+fact pigment(M02vtc2, ZformsSlowly) & signal(M02vtc2, NPQLower) & protocol(M02vtc2, AcuteNPQ)
+fact pigment(M02fed, DeEpoxImproved) & signal(M02fed, NPQImproved) & protocol(M02fed, FedLeaf)
+claim M02 literature supports fact pigment(M02vtc2, ZformsSlowly)
+claim M02 literature supports fact signal(M02vtc2, NPQLower)
+claim M02 literature supports fact protocol(M02vtc2, AcuteNPQ)
+claim M02 literature supports fact pigment(M02fed, DeEpoxImproved)
+claim M02 literature supports fact signal(M02fed, NPQImproved)
+claim M02 literature supports fact protocol(M02fed, FedLeaf)
+
+source L09 = literature "Plant Cell" "PMID 19549928" "2009" "https://pubmed.ncbi.nlm.nih.gov/19549928/"
+fact pigment(L09npq1, Zundetected) & pigment(L09double, Zundetected) & pigment(L09double, LuteinHigh)
+fact signal(L09npq1, QEpositive) & signal(L09double, QEpositive)
+fact higher_qE(L09WT, L09double) & higher_qE(L09double, L09npq1) & protocol(L09double, QE5min)
+claim L09 literature supports fact pigment(L09npq1, Zundetected)
+claim L09 literature supports fact pigment(L09double, Zundetected)
+claim L09 literature supports fact pigment(L09double, LuteinHigh)
+claim L09 literature supports fact signal(L09npq1, QEpositive)
+claim L09 literature supports fact signal(L09double, QEpositive)
+claim L09 literature supports fact higher_qE(L09WT, L09double)
+claim L09 literature supports fact higher_qE(L09double, L09npq1)
+claim L09 literature supports fact protocol(L09double, QE5min)
+
+source P18 = literature "J Exp Bot" "PMID 29726917" "2018" "https://doi.org/10.1093/jxb/ery170"
+fact pigment(P18vtc24, BulkZlikeWT) & signal(P18vtc24, NPQLower) & protocol(P18vtc24, SevenDaysHL)
+claim P18 literature supports fact pigment(P18vtc24, BulkZlikeWT)
+claim P18 literature supports fact signal(P18vtc24, NPQLower)
+claim P18 literature supports fact protocol(P18vtc24, SevenDaysHL)
+
+query early_signal_without_Z(s: Series) = pigment(s, Zundetected) & signal(s, InitialNPQRetained)
+query fast_start_same_extent(s: Series) = pigment(s, Zconstitutive) & signal(s, InductionFaster) & signal(s, ExtentLikeWT)
+query weak_early_signal(s: Series) = protocol(s, AcuteNPQ) & signal(s, NPQ10sBelowWT)
+query slow_conversion_with_low_NPQ(s: Series) = pigment(s, ZformsSlowly) & signal(s, NPQLower)
+query paired_rescue(s: Series) = protocol(s, FedLeaf) & pigment(s, DeEpoxImproved) & signal(s, NPQImproved)
+query positive_qE_without_Z(s: Series) = pigment(s, Zundetected) & signal(s, QEpositive)
+query partial_qE_rescue(s: Series) = protocol(s, QE5min) & pigment(s, Zundetected) & pigment(s, LuteinHigh) & higher_qE(L09WT, s) & higher_qE(s, L09npq1)
+query bulk_Z_with_lower_NPQ(s: Series) = protocol(s, SevenDaysHL) & pigment(s, BulkZlikeWT) & signal(s, NPQLower)
+query same_NPQ_sign_two_contexts(a: Series, b: Series) = protocol(a, AcuteNPQ) & protocol(b, SevenDaysHL) & signal(a, NPQLower) & signal(b, NPQLower) & pigment(a, ZformsSlowly) & pigment(b, BulkZlikeWT) & a != b
+expect reachable early_signal_without_Z
+expect reachable fast_start_same_extent
+expect reachable weak_early_signal
+expect reachable slow_conversion_with_low_NPQ
+expect reachable paired_rescue
+expect reachable positive_qE_without_Z
+expect reachable partial_qE_rescue
+expect reachable bulk_Z_with_lower_NPQ
+expect reachable same_NPQ_sign_two_contexts

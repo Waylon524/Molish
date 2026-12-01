@@ -1,0 +1,27 @@
+# Two possible forward reactions just after ATP consumption, with two ADP
+# and one phosphocreatine. Finite molecule counts test stoichiometry and
+# accessibility. This episode omits ATP use, other ATP sources and rates.
+# CK and AK fluxes in intact muscle: PMID 8662747.
+model AdenylateBuffering
+entities Compartment = Cytosol
+counter ATP of Cytosol unit molecule max 2
+counter ADP of Cytosol unit molecule max 2
+counter AMP of Cytosol unit molecule max 2
+counter PCr of Cytosol unit molecule max 1
+counter Cr of Cytosol unit molecule max 1
+initial ADP = 2 & PCr = 1
+
+rule ck when PCr >= 1 & ADP >= 1 -> decrease PCr by 1 & increase Cr by 1 & decrease ADP by 1 & increase ATP by 1
+rule ak when ADP >= 2 -> decrease ADP by 2 & increase ATP by 1 & increase AMP by 1
+
+query restored = ATP >= 1
+query without_ck = restored without ck
+query without_ak = restored without ak
+query without_both = restored without ck, ak
+invariant adenylates = not (ATP + ADP + AMP != 2)
+invariant creatines = not (PCr + Cr != 1)
+invariant phosphoryl_groups = not (3 * ATP + 2 * ADP + AMP + PCr != 5)
+expect reachable restored
+expect reachable without_ck
+expect reachable without_ak
+expect unreachable without_both

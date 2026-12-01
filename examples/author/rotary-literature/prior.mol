@@ -1,0 +1,84 @@
+# Full c-subunit pitches in three consecutive F1 intervals (AB, BC, CA).
+# Computational predictions and rounded structural assignments are separate.
+model RotaryRegistrations
+entities Route = GuoTen, NearEight, LoadEight, EvenNine, BranchNine
+entities Interval = AB, BC, CA
+entities Pitches = Two, Three, Four
+entities Material = PS3
+entities Frame = StatorA
+entities Ring = C8
+entities HalfPitches = FiveHalves, SixHalves
+static stride(Route, Interval, Pitches)
+static cyclic(Interval, Interval, Interval)
+static measured_against(Material, Frame)
+static half_pitch_word(Ring, HalfPitches, HalfPitches, HalfPitches)
+fact cyclic(AB, BC, CA) & cyclic(BC, CA, AB) & cyclic(CA, AB, BC)
+
+# The Guo et al. PS3 specimen has ten c subunits. These counts are the
+# nearest integral assignments of three cryo-EM state intervals.
+source Guo2019 = literature "eLife" "Figure 2B" "2019" "https://doi.org/10.7554/eLife.43128"
+fact stride(GuoTen, AB, Three) & stride(GuoTen, BC, Four) & stride(GuoTen, CA, Three)
+claim Guo2019 observation supports fact stride(GuoTen, AB, Three)
+claim Guo2019 observation supports fact stride(GuoTen, BC, Four)
+claim Guo2019 observation supports fact stride(GuoTen, CA, Three)
+
+# Kubo et al. quantify the Guo structures again, with subunit a fixed.
+# Table 1 rotor positions, A set to zero, recorded to the printed precision.
+source Kubo2023 = literature "Biophysical Journal" "Table 1, Guo rows and Figure 5b" "2023" "https://doi.org/10.1016/j.bpj.2022.09.034"
+counter AngleA of PS3 unit tenth_degree max 3600 readonly
+counter AngleB of PS3 unit tenth_degree max 3600 readonly
+counter AngleC of PS3 unit tenth_degree max 3600 readonly
+initial AngleA = 0
+initial AngleB = 1080
+initial AngleC = 2477
+fact measured_against(PS3, StatorA)
+claim Kubo2023 literature supports fact measured_against(PS3, StatorA)
+fact stride(NearEight, AB, Three) & stride(NearEight, BC, Two) & stride(NearEight, CA, Three)
+claim Kubo2023 literature supports fact stride(NearEight, AB, Three)
+claim Kubo2023 literature supports fact stride(NearEight, BC, Two)
+claim Kubo2023 literature supports fact stride(NearEight, CA, Three)
+
+# Coarse-grained PS3-based simulations under imposed rotation. LoadEight
+# is the preferred reported c8 path. Both listed c9 paths were sampled.
+source KuboOkada = literature "Biophysical Journal" "Figures 2 and 3" "2025" "https://doi.org/10.1016/j.bpj.2024.03.013"
+fact stride(LoadEight, AB, Three) & stride(LoadEight, BC, Three) & stride(LoadEight, CA, Two)
+fact stride(EvenNine, AB, Three) & stride(EvenNine, BC, Three) & stride(EvenNine, CA, Three)
+fact stride(BranchNine, AB, Three) & stride(BranchNine, BC, Four) & stride(BranchNine, CA, Two)
+claim KuboOkada literature supports fact stride(LoadEight, AB, Three)
+claim KuboOkada literature supports fact stride(LoadEight, BC, Three)
+claim KuboOkada literature supports fact stride(LoadEight, CA, Two)
+claim KuboOkada literature supports fact stride(EvenNine, AB, Three)
+claim KuboOkada literature supports fact stride(EvenNine, BC, Three)
+claim KuboOkada literature supports fact stride(EvenNine, CA, Three)
+claim KuboOkada literature supports fact stride(BranchNine, AB, Three)
+claim KuboOkada literature supports fact stride(BranchNine, BC, Four)
+claim KuboOkada literature supports fact stride(BranchNine, CA, Two)
+
+# This theory counts two half-pitches per c subunit. Its output is kept in
+# a separate typed relation so it cannot be compared as full-pitch steps.
+source Nath2025 = literature "Theory in Biosciences" "Table 1, c8" "2025" "https://doi.org/10.1007/s12064-024-00434-3"
+fact half_pitch_word(C8, SixHalves, FiveHalves, FiveHalves)
+claim Nath2025 literature supports fact half_pitch_word(C8, SixHalves, FiveHalves, FiveHalves)
+
+query reference_ten = stride(GuoTen, AB, Three) & stride(GuoTen, BC, Four) & stride(GuoTen, CA, Three)
+query measured_register = measured_against(PS3, StatorA) & AngleA == 0 & AngleB == 1080 & AngleC == 2477
+query half_step_precedent = half_pitch_word(C8, SixHalves, FiveHalves, FiveHalves)
+query eight_same_origin(x: Pitches, y: Pitches, z: Pitches) = stride(NearEight, AB, x) & stride(NearEight, BC, y) & stride(NearEight, CA, z) & stride(LoadEight, AB, x) & stride(LoadEight, BC, y) & stride(LoadEight, CA, z)
+query eight_blind_origin(i: Interval, j: Interval, k: Interval, x: Pitches, y: Pitches, z: Pitches) = cyclic(i, j, k) & stride(NearEight, AB, x) & stride(NearEight, BC, y) & stride(NearEight, CA, z) & stride(LoadEight, i, x) & stride(LoadEight, j, y) & stride(LoadEight, k, z)
+query eight_diagnostic_interval(i: Interval, x: Pitches, y: Pitches) = stride(NearEight, i, x) & stride(LoadEight, i, y) & x != y
+query nine_one_interval(i: Interval, x: Pitches) = stride(EvenNine, AB, x) & stride(BranchNine, i, x)
+query nine_two_intervals(i: Interval, j: Interval, k: Interval, x: Pitches, y: Pitches) = cyclic(i, j, k) & stride(EvenNine, AB, x) & stride(EvenNine, BC, y) & stride(BranchNine, i, x) & stride(BranchNine, j, y)
+expect reachable reference_ten
+expect reachable measured_register
+expect reachable half_step_precedent
+expect unreachable eight_same_origin
+expect reachable eight_blind_origin
+expect reachable eight_diagnostic_interval
+expect reachable nine_one_interval
+expect unreachable nine_two_intervals
+
+# Read one complete ordered register from each published path for --align-cycle.
+query near_eight(a: Pitches, b: Pitches, c: Pitches) = stride(NearEight, AB, a) & stride(NearEight, BC, b) & stride(NearEight, CA, c)
+query load_eight(a: Pitches, b: Pitches, c: Pitches) = stride(LoadEight, AB, a) & stride(LoadEight, BC, b) & stride(LoadEight, CA, c)
+query even_nine(a: Pitches, b: Pitches, c: Pitches) = stride(EvenNine, AB, a) & stride(EvenNine, BC, b) & stride(EvenNine, CA, c)
+query branch_nine(a: Pitches, b: Pitches, c: Pitches) = stride(BranchNine, AB, a) & stride(BranchNine, BC, b) & stride(BranchNine, CA, c)

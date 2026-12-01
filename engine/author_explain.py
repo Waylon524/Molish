@@ -3,7 +3,11 @@
 from collections import defaultdict
 
 from author import CONTACT
+from author_closure import print_closure_conditions
 from author_counts import COMPARISONS
+from finite03 import cbor
+from member_count import OP as COUNT_MEMBERS, member_total
+from temporal_bindings import HISTORY_OPS, ground_selector
 
 
 def call_text(name, arguments):
@@ -14,6 +18,42 @@ def applicable_references(references, applicable_ids):
     if applicable_ids is None:
         return references
     return [ref for ref in references if ref["id"] in applicable_ids]
+
+
+def history_explanation(conditions, events, states, engine, binding=()):
+    """Name the replayed events establishing each query-local history condition."""
+    rows = []
+    for guard, text in conditions:
+        op = guard[0]
+        if op not in HISTORY_OPS:
+            continue
+        selectors = [ground_selector(s, binding) for s in (guard[1] if op in (11, 14) else [guard[1]])]
+        matched = []
+        for step, (rule, args, _) in enumerate(events, 1):
+            whole, instance = [0, rule], [3, rule, list(args)]
+            if op == 14:
+                if any(whole in s or instance in s for s in selectors):
+                    matched = [step]
+                continue
+            selector = selectors[len(matched) if op == 11 else 0]
+            if whole not in selector and instance not in selector:
+                continue
+            if op == 13 and not engine.base.guards(engine.biological(states[step - 1]), guard[2], binding):
+                continue
+            matched.append(step)
+            if op == 11 and len(matched) == len(selectors):
+                break
+        since = next((i + 1 for i in reversed(range(len(states) - 1))
+                      if not engine.guards(states[i], [guard], binding)), 0)
+        basis = {10: "event count", 11: "event sequence", 13: "event count with precondition", 14: "latest event"}
+        row = {"test": text, "basis": basis[op],
+               "matchingSteps": matched, "sinceStep": since}
+        if op in (10, 13):
+            row["count"] = len(matched)
+        if op == 13:
+            row["preStateSteps"] = [step - 1 for step in matched]
+        rows.append(row)
+    return rows
 
 
 class WitnessExplanation:
@@ -39,7 +79,7 @@ class WitnessExplanation:
         position, steps = checked
         named = []
         for atom, reasons, entry_banned in steps:
-            condition, = self.conditions([atom], (), start, {}, {}, None)
+            condition, = self.conditions([atom], (), start, {}, {}, {}, None)
             step = {"condition": condition["test"]}
             if reasons:
                 writers = []
@@ -83,14 +123,17 @@ class WitnessExplanation:
             before = values
         raise ValueError("verified counterexample contains no violation of the equality")
 
-    def conditions(self, guards, binding, state, fact_steps, key_steps, applicable_ids):
+    def conditions(self, guards, binding, state, state_steps, fact_steps, key_steps, applicable_ids,
+                   *, step=0, counter_since=None):
         rows = []
-        for op, *args in guards:
+        for guard in guards:
+            op, *args = guard
             detail = {}
             if op == 0:
                 slot, value = args
                 name, values = self.slots[slot]
                 test, basis = call_text("is", [name, values[value]]), "state"
+                detail["sinceStep"] = state_steps.get(name, 0)
             elif op in (2, 3):
                 relation, terms = args
                 values = self.engine.args(terms, binding)
@@ -103,6 +146,7 @@ class WitnessExplanation:
                             continue
                         value = self.model.fields[field].values[0]
                     test, basis = call_text("is", [field, *names, value]), "state"
+                    detail["sinceStep"] = state_steps.get((field, values[0]), 0)
                 else:
                     name = self.relations[relation]
                     test = call_text(name, names)
@@ -133,6 +177,24 @@ class WitnessExplanation:
                 test = f"{self.linear_text(left)} {COMPARISONS[comparison]} {self.linear_text(right)}"
                 basis = "counter comparison"
                 detail.update(values=[self.engine.expr(side, state) for side in (left, right)], unit=left[0])
+                if counter_since is not None:
+                    detail["sinceStep"] = counter_since(guard, step)
+            elif op == COUNT_MEMBERS:
+                sort, atoms, comparison, threshold = args
+                predicate_op, relation, terms = atoms[0]
+                names = ["member" if kind == 2 else self.labels[binding[i] if kind else i] for kind, i in terms]
+                if relation in self.markers:
+                    field, value = self.markers[relation]
+                    value = value if predicate_op == 2 else self.model.fields[field].values[0]
+                    predicate = call_text("is", [field, *names, value])
+                else:
+                    predicate = call_text(self.relations[relation], names)
+                group = next(name for name, (i, _, _) in self.model.groups.items() if i == sort)
+                test = f"count(member: {group} where {predicate}) {COMPARISONS[comparison]} {threshold}"
+                basis = "current member count"
+                detail["count"] = member_total(self.engine, state, guard, binding)
+                if counter_since is not None:
+                    detail["sinceStep"] = counter_since(guard, step, binding)
             elif op in (4, 9):
                 names = [self.labels[i] for i in self.engine.args(args, binding)]
                 test, basis = (call_text("next", names), "track") if op == 4 else (" != ".join(names), "identity")
@@ -141,13 +203,24 @@ class WitnessExplanation:
             rows.append({"test": test, "basis": basis, **detail})
         return rows
 
-    def key_changes(self, delta, step, fact_steps, key_steps):
-        # Pair removals and insertions of the same key before describing an atomic exchange.
+    def record_changes(self, delta, step, state_steps, fact_steps, key_steps):
+        # A same-value assignment leaves its original step in place.
         changes = {}
-        for operation, relation, arguments in delta:
+        for operation, symbol, arguments in delta:
+            if operation == 0:
+                name, _ = self.slots[symbol]
+                state_steps[name] = step
+                continue
             if operation not in (1, 2):
                 continue
+            relation = symbol
+            if relation in self.markers:
+                # Removing the final marker restores the member's default value.
+                field, _ = self.markers[relation]
+                state_steps[field, arguments[0]] = step
+                continue
             fact_steps[relation, tuple(arguments)] = step
+            # Pair removals and insertions of the same key in this atomic event.
             for positions in self.engine.rels[relation][2]:
                 values = tuple(arguments[i] for i in positions)
                 key = relation, tuple(positions), values
@@ -163,7 +236,21 @@ class WitnessExplanation:
         return rows
 
     def annotate(self, row, states, events, target, goal_binding, applicable_ids=None):
-        fact_steps, key_steps = {}, {}
+        state_steps, fact_steps, key_steps = {}, {}, {}
+        checked_comparisons = {}
+
+        def counter_since(guard, step, binding=()):
+            # At each use this guard is true. Look back only as far as its previous
+            # verified use, keeping earlier truth across atomic changes to either side.
+            key = cbor(guard), tuple(binding)
+            last_check, origin = checked_comparisons.get(key, (-1, 0))
+            for earlier in range(step - 1, last_check, -1):
+                if not self.engine.guards(states[earlier], [guard], binding):
+                    origin = earlier + 1
+                    break
+            checked_comparisons[key] = (step, origin)
+            return origin
+
         for step, ((rid, binding, delta), event) in enumerate(zip(events, row["events"]), 1):
             name, terms = self.model.compiled_rules[rid]
             author_binding = self.engine.args(terms, binding)
@@ -171,12 +258,18 @@ class WitnessExplanation:
             guards = self.model.rules[name][0][3]
             if not self.engine.guards(states[step - 1], guards, author_binding):
                 raise ValueError(f"author premises for {name} disagree with replay at step {step}")
+            conditions = self.conditions(guards, author_binding, states[step - 1],
+                                         state_steps, fact_steps, key_steps, applicable_ids,
+                                         step=step - 1, counter_since=counter_since)
+            key_changes = self.record_changes(delta, step, state_steps, fact_steps, key_steps)
             event["explanation"] = {
-                "conditions": self.conditions(guards, author_binding, states[step - 1], fact_steps, key_steps, applicable_ids),
+                "conditions": conditions,
                 "ruleClaims": applicable_references(self.rule_claims.get(rid, []), applicable_ids),
-                "keyChanges": self.key_changes(delta, step, fact_steps, key_steps),
+                "keyChanges": key_changes,
             }
-        row["goalConditions"] = self.conditions(target[1], goal_binding, states[-1], fact_steps, key_steps, applicable_ids)
+        row["goalConditions"] = self.conditions(target[1], goal_binding, states[-1],
+                                                state_steps, fact_steps, key_steps, applicable_ids,
+                                                step=len(events), counter_since=counter_since)
 
 
 def chain_text(chain):
@@ -222,11 +315,23 @@ def print_explanation(outcome):
                 details.append("since " + at_step(condition["sinceStep"]))
             if "values" in condition:
                 details.append(f"{condition['values']} {condition['unit']}")
+            if "matchingSteps" in condition:
+                details.append("matching steps " + str(condition["matchingSteps"]))
+            if "preStateSteps" in condition:
+                details.append("pre-state frames " + str(condition["preStateSteps"]))
+            if "count" in condition:
+                details.append(f"count {condition['count']}")
             if condition.get("factClaims"):
                 details.append("claims on positive tuple: " + sources(condition["factClaims"]))
             print(f"      {condition['test']} ({', '.join(details)})")
 
     for case in outcome.get("cases", [outcome]):
+        print_closure_conditions(case, "cases" in outcome)
+        if "localProof" in case:
+            if "cases" in outcome:
+                print(f"  initial case {case['caseId']}")
+            for part in case["localProof"]["slices"]:
+                print(f"    {part['subject']}: verified closure of {part['states']} projected states")
         if "conservation" in case:
             proof = case["conservation"]
             if "cases" in outcome:

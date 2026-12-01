@@ -1,0 +1,12 @@
+# Two independent, reversible protein modifications. Observe one turnover
+# of each, starting with either substrate. The initial chemical state recurs.
+model ReversibleModificationCycle
+entities Protein = A, B
+state Form of Protein = basal, phosphorylated
+rule phosphorylate(p: Protein) when is(Form, p, basal) -> set(Form, p, phosphorylated)
+rule dephosphorylate(p: Protein) when is(Form, p, phosphorylated) -> set(Form, p, basal)
+
+query a_first = sequence phosphorylate(A) then dephosphorylate(A) then phosphorylate(B) then dephosphorylate(B)
+query b_first = sequence phosphorylate(B) then dephosphorylate(B) then phosphorylate(A) then dephosphorylate(A)
+expect reachable a_first
+expect reachable b_first

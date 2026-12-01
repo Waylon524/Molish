@@ -5,6 +5,7 @@
 > **A declarative language for molecular and cellular mechanisms.** Describe a mechanism as rules, check how an intervention changes what can happen, and replay a verified sequence of events.
 
 [![Specification draft 0.4](https://img.shields.io/badge/Specification-0.4%20draft-4051b5)](engine/Molish-0.4-spec.md)
+[![Release v1.0](https://img.shields.io/badge/CLI-v1.0-34785a)](https://github.com/Waylon524/Molish/releases/tag/v1.0)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776ab)](#quick-start)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE)
 
@@ -21,10 +22,16 @@
 用 `.mol` 描述模型中的实体、事实、规则和要检验的问题。编译器生成 MolIR，求解器搜索可达状态，验证器复核见证或不可达证明。运行以下命令需要 Python 3.9 或更高版本，只使用标准库。
 
 ```sh
-git clone https://github.com/Waylon524/Molish.git
-cd Molish
-python3 engine/molish.py check examples/author/receptor-ligand.mol
+curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.0/molish-1.0.0.tar.gz
+curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.0/molish-1.0.0.tar.gz.sha256
+shasum -a 256 -c molish-1.0.0.tar.gz.sha256
+tar -xzf molish-1.0.0.tar.gz
+cd molish-1.0.0
+bin/molish --version
+bin/molish check examples/author/receptor-ligand.mol
 ```
+
+解压后可将 `bin` 加入 PATH。在 Windows 上可用 `python bin/molish`。v1.0 固定了作者工具与标准库的版本，MolIR 和证明各自保留其格式版本。[v1.0 发布与升级说明](docs/releases/v1.0.md)
 
 在这个模型中，R1 和 R2 都能识别 L2，初态只有 L1 在场。下面两个查询来自示例文件。
 
@@ -38,6 +45,7 @@ query block_pair = is(Activity, R1, active) without activate(R1, L1)
 | 想核查的问题 | 可运行的模型 |
 | --- | --- |
 | 关掉一种开门途径，或禁止通道进入开放状态，离子还能通过吗？ | [固定状态槽干预](examples/author/channel-gating.mol) |
+| 哪几组规则各自足以让离子通过？所有运行最终都会通过吗？ | [替代机制与见证子序列](author/README.md#找出同一目标的替代机制) · [全路径判定](author/README.md#判断所有运行是否最终达到目标) |
 | 哪两个不同的复合体共享一个亚基？ | [类型变量与实体身份](examples/author/complex-subunit.mol) |
 | 一个亚基能否同时加入两个复合体？哪些来源支持或反对同一事实？ | [动态关系、唯一键与证据](examples/author/reversible-assembly.mol) |
 | 环境改变后，哪些证据仍适用于同一步？ | [用只读初态限定每条断言](examples/author/assembly-context.mol) |
@@ -45,11 +53,20 @@ query block_pair = is(Activity, R1, active) without activate(R1, L1)
 | 哪些酶、底物和辅因子组合相容？ | [三元静态事实](examples/author/cofactor-compatibility.mol) |
 | 从任一初态或每个初态都能到达目标吗？资源总量是否守恒？ | [带单位的计数与多初态](examples/author/resource-pool.mol) |
 | 二聚或跨区室转运怎样保持总量？ | [单体与二聚体](examples/author/dimerization.mol) · [四区室转运](examples/author/compartment-transfer.mol) · [逐条规则核查守恒等式](author/README.md#线性守恒证明) |
+| 同一起点能否启动两次？剪接的两个反应能否逆序发生？ | [事件次数、先后顺序和可核查的反例](author/README.md#查询事件次数与先后顺序) · [四个机制的完整对照](examples/author/mechanism-trials.md) |
+| 如何核查两个事件用了同一份分子？在每种初态下结论怎样？ | [SUMO 的共享绑定、钙联蛋白的局部证明及铁响应逐案对照](examples/author/mechanism-trials-2.md) |
+| 哪些亲本组合可达？哪几条规则合起来足以阻断产物？一个模板上有几份不同亚基？ | [跨轨迹绑定、最小阻断组合与成员计数](author/README.md#跨轨迹检验绑定与干预组合) |
+| 怎样把实测值送入模型？两个候选在多大误差下第一次分不开？起点未知时能否对齐？ | [定量输入和可选分析](author/README.md#用实测值生成模型初态) · [ATP 合酶验证案例](examples/author/rotary-literature/README.md) |
+| 哪种初态能清除胞质钙？通道关闭前的 cGMP 是多少？最近的光脉冲是哪一种？ | [按初态断言、事件前态与最近事件](examples/author/mechanism-trials-4.md#语言实现与验收) |
 | 怎样把已经核查的接触变化投影到动画中？ | [32 站步进模型](examples/author/kinesin-32.mol) · [共享播放器](replay/) |
 
 `check -o report.json` 保存模型、查询、证书和命名绑定。返回 `UNKNOWN` 表示当前预算不足以判定。要单独导出模型，可运行 `python3 engine/molish.py compile examples/author/receptor-ligand.mol -o receptor.cbor`。
 
 用 `python3 engine/molish.py check examples/author/reversible-assembly.mol --explain` 查看每一步满足的条件、唯一键的变化和相关来源。
+
+用 `python3 engine/molish.py check examples/author/competitive-inhibition.mol --observe recovery bound Form --explain` 追踪占位与底物形态。第 3 步催化使 `Form` 从 `raw` 变为 `product`，第 4 步释放产物的前提可追溯至第 3 步。[观察已核查见证](author/README.md#按生物事实观察见证)
+
+用 `python3 engine/molish.py check examples/author/channel-gating.mol --compare transported via_voltage --compare transported without_opening` 比较同一初态下的离子通行。禁用信号开门后可经电压开门通行。禁止进入开放态后，从关闭初态无法通行。资源池等模型还可通过 `--explain` 查看计数条件从哪一步起持续成立。[干预对照](author/README.md#对照同一目标的干预结果)
 
 用 `python3 engine/molish.py check examples/author/cofactor-compatibility.mol --bindings combinations` 列出见证终点的相容组合。报告注明初态、终点以及是否已列全。
 
@@ -119,10 +136,16 @@ python3 engine/export_enzyme.py | cmp - engine/enzyme-trace.json
 Write entities, facts, rules and questions in a `.mol` file. The compiler produces MolIR, the solver searches reachable states, and the verifier checks the witness or proof of unreachability. The CLI uses Python 3.9 or later and the standard library.
 
 ```sh
-git clone https://github.com/Waylon524/Molish.git
-cd Molish
-python3 engine/molish.py check examples/author/receptor-ligand.mol
+curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.0/molish-1.0.0.tar.gz
+curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.0/molish-1.0.0.tar.gz.sha256
+shasum -a 256 -c molish-1.0.0.tar.gz.sha256
+tar -xzf molish-1.0.0.tar.gz
+cd molish-1.0.0
+bin/molish --version
+bin/molish check examples/author/receptor-ligand.mol
 ```
+
+Add the extracted `bin` directory to PATH if desired. On Windows, run `python bin/molish`. The CLI and bundled author library are versioned together. MolIR and certificate envelopes carry their own format versions. [Release and upgrade notes](docs/releases/v1.0.md)
 
 In this model, both R1 and R2 recognize L2. Only L1 is initially present. Try these two queries from the file.
 
@@ -143,6 +166,12 @@ The first returns `l=L2`. The second blocks the R1–L1 activation event and ret
 | Which enzyme, substrate and cofactor combinations are compatible? | [Ternary static facts](examples/author/cofactor-compatibility.mol) |
 | Is a target reachable from any or from every initial state? Is the total conserved? | [Unit-checked counters and multiple initial states](examples/author/resource-pool.mol) |
 | How do dimerization and transport preserve a weighted total? | [Monomers and dimers](examples/author/dimerization.mol) · [Four compartments](examples/author/compartment-transfer.mol). Run `check --explain` to see each rule’s weighted updates. |
+| Can the same replication origin fire twice? Can the splicing reactions occur in reverse order? | [Event counts, ordering and verified counterexamples (Chinese)](author/README.md#查询事件次数与先后顺序) · [Four worked mechanisms (Chinese)](examples/author/mechanism-trials.md) |
+| Do both events involve the same molecule? What happens in each initial state? | [SUMO event bindings, local calnexin proofs and per-case iron responses (Chinese)](examples/author/mechanism-trials-2.md) |
+| Which parental combinations can occur? Which sets of disabled rules block a product? How many distinct subunits occupy one template? | [Binding coverage, minimal blocking sets and member counts (Chinese)](author/README.md#跨轨迹检验绑定与干预组合) |
+| How do measured inputs change a model? At what tolerance do candidates first overlap? Can two cycles align with unknown origins? | [Quantitative inputs and optional analyses (Chinese)](author/README.md#用实测值生成模型初态) · [ATP synthase examples (Chinese)](examples/author/rotary-literature/README.md) |
+| Which rule sets suffice for transit? Does every maximal run eventually transport the ion? | [Minimal supports and replayable witness subsequences (Chinese)](author/README.md#找出同一目标的替代机制) · [Universal eventual reachability (Chinese)](author/README.md#判断所有运行是否最终达到目标) |
+| Which initial conditions permit calcium clearance? Can a channel close while cGMP is high? Which light pulse occurred most recently? | [Scoped expectations, event preconditions and latest events (Chinese)](examples/author/mechanism-trials-4.md#语言实现与验收) |
 | How can a verified contact trace drive an animation? | [32-station kinesin model](examples/author/kinesin-32.mol) · [Shared player](replay/) |
 
 Use `check -o report.json` to save the model, query, proof and named bindings. An `UNKNOWN` result means that the search budget was insufficient. To export just the model, run `python3 engine/molish.py compile examples/author/receptor-ligand.mol -o receptor.cbor`.
@@ -150,6 +179,10 @@ Use `check -o report.json` to save the model, query, proof and named bindings. A
 Run `python3 engine/molish.py check examples/author/reversible-assembly.mol --explain` to see the conditions met, the unique keys that changed and the relevant sources at each step.
 
 Run `python3 engine/molish.py check examples/author/cofactor-compatibility.mol --bindings combinations` to list the compatible combinations at the witness endpoint. Each list identifies its initial case and endpoint and indicates whether enumeration was complete.
+
+Run `python3 engine/molish.py check examples/author/competitive-inhibition.mol --observe recovery bound Form --explain` to follow active-site occupancy and substrate form. Catalysis changes `Form` from `raw` to `product` at step 3. The product-release guard at step 4 points back to step 3. [Witness observations (Chinese)](author/README.md#按生物事实观察见证)
+
+Run `python3 engine/molish.py check examples/author/channel-gating.mol --compare transported via_voltage --compare transported without_opening` to compare ion transit from the same closed initial gate. Blocking signal-mediated opening leaves a voltage-mediated route. Blocking entry into the open state prevents transit. For resource models, `--explain` also reports the step from which each counter condition has held continuously. [Intervention comparisons (Chinese)](author/README.md#对照同一目标的干预结果)
 
 #### Replay the enzyme example
 

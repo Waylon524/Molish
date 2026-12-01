@@ -1,0 +1,23 @@
+# A short red/far-red irradiation episode in dark-adapted seedling tissue.
+# Form represents the predominant photostate after an effective pulse.
+# The three-pulse limit belongs to the trial. Queries read the last applied
+# pulse from its event history. Dark reversion and growth are omitted.
+# Optical detection of reversible photoconversion: Butler et al., PMID 16590561.
+model PhytochromePulses
+entities Specimen = Seedling
+state Form of Seedling = Pr, Pfr
+counter Pulses of Seedling unit pulse max 3
+
+rule red when Pulses < 3 -> increase Pulses by 1 & set(Form, Pfr)
+rule far_red when Pulses < 3 -> increase Pulses by 1 & set(Form, Pr)
+
+query after_two = Pulses == 2 & sequence red then far_red & is(Form, Pr)
+query wrong_after_two = Pulses == 2 & sequence red then far_red & is(Form, Pfr)
+query earlier_pair = sequence red then far_red & is(Form, Pfr)
+query red_again = sequence red then far_red then red & is(Form, Pfr)
+invariant latest_red = not (latest(red, far_red) == red & is(Form, Pr))
+invariant latest_far_red = not (latest(red, far_red) == far_red & is(Form, Pfr))
+expect reachable after_two
+expect unreachable wrong_after_two
+expect reachable earlier_pair
+expect reachable red_again

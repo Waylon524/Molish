@@ -7,10 +7,11 @@ from pathlib import Path
 
 from author_symbols import symbol_source
 from author_evidence import KINDS, STANCES, lower_evidence, source_record
-from author_counts import COMPARISONS, Counter, comparison, linear, natural
-from finite03 import C, V, Engine, adds, drops, free, has, skel, template
+from author_counts import COMPARISONS, Counter, comparison, event_count_cap, linear, natural
+from finite03 import C, V, Engine, adds, cbor, drops, free, has, skel, template
 from local_rules import lower_rules
-from molish04 import assemble, model04
+from member_count import LOCAL, OP as COUNT_MEMBERS
+from molish04 import assemble, dg, model04
 
 NAME = r"[A-Za-z_][A-Za-z_0-9]*"
 LIBRARY = Path(__file__).resolve().parents[1] / "author" / "lib"
@@ -48,6 +49,8 @@ def call(raw):
 
 def expression(raw):
     raw = raw.strip()
+    if re.match(rf"count\s*\(\s*{NAME}\s*:", raw):
+        raise ValueError("member counts are query and invariant conditions")
     if match := re.fullmatch(rf"(increase|decrease) ({NAME}) by (.+)", raw):
         return match[1] + " by", [match[2], match[3]]
     if match := re.fullmatch(r"(.+?)\s*(==|!=|<=|>=|<|>)\s*(.+)", raw):
@@ -69,8 +72,34 @@ def unique(records):
     return [item for item, _ in groupby(sorted(records))]
 
 
+def split_outer(text, delimiter):
+    """Split conjunctions or argument lists while keeping nested calls together."""
+    depth = start = 0
+    for index, char in enumerate(text):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            require(depth >= 0, f"unmatched ')' in {text!r}")
+        elif char == delimiter and depth == 0:
+            yield text[start:index].strip()
+            start = index + 1
+    require(depth == 0, f"unmatched '(' in {text!r}")
+    yield text[start:].strip()
+
+
+def event_variables(pattern):
+    return {value for kind, value in pattern[2] if kind} if pattern[0] == 3 else set()
+
+
 def contact_condition(guard):
     return guard[0] == 4 or (guard[0] in (2, 3, 8) and guard[1] == CONTACT)
+
+
+def reads_occupancy(guard):
+    if guard[0] in (12, 13):
+        return any(reads_occupancy(part) for part in guard[2])
+    return guard[0] in (2, 3, 8) and guard[1] == CONTACT
 
 
 @dataclass
@@ -122,6 +151,7 @@ class AuthorModel:
     invariants: dict = field(default_factory=dict)  # name -> forbidden state target
     target_parameters: dict = field(default_factory=dict)  # query/invariant -> ordered variable names
     expectations: dict = field(default_factory=dict)  # query -> expected reachability
+    scoped_expectations: list = field(default_factory=list)  # (query, expectation, source, ground guards)
     query_conditions: dict = field(default_factory=dict)  # named goal conditions in source order
     compiled_rules: dict = field(default_factory=dict)  # wire ID -> (name, author operands)
     sources: dict = field(default_factory=dict)
@@ -251,13 +281,115 @@ class AuthorModel:
             env[arg] = (kind, V(index), None if is_template else sort)
         return env, binders
 
+    def condition_calls(self, raw):
+        for item in raw.split("&"):
+            text = item.strip()
+            if not text.startswith("all "):
+                yield expression(text), text
+                continue
+            op, args = call(text[4:])
+            require(op == "is" and len(args) == 3, "expected all is(field, group, value)")
+            name, group, value = args
+            require(name in self.fields, f"all is expects a per-member state, got {name}")
+            require(group == self.fields[name].group, f"all is({name}, ...) expects group {self.fields[name].group}")
+            for member in self.groups[group][2]:
+                yield ("is", [name, member, value]), f"is({name}, {member}, {value})"
+
+    def state_conditions(self, source, env):
+        if re.match(rf"count\s*\(\s*{NAME}\s*:", source):
+            count = re.fullmatch(rf"count\s*\(\s*({NAME})\s*:\s*({NAME})\s+where\s+"
+                                 rf"({NAME}\s*\([^()]*\))\s*\)\s*(==|!=|<=|>=|<|>)\s*([0-9]+)", source)
+            require(count, "expected count(member: Type where predicate(...)) compared with an unsigned integer")
+            member, group, predicate, comparison_op, threshold = count.groups()
+            require(member not in env, f"count member shadows query parameter {member}")
+            self.parameter_env({member: group})
+            sort, kind, _ = self.groups[group]
+            inner_env = {**env, member: (kind, LOCAL, group)}
+            op, args = call(predicate)
+            require(op in self.relations or (op == "is" and len(args) == 3 and args[0] in self.fields),
+                    "count expects a typed relation or a per-member state predicate")
+            atoms = self.instructions(op, args, inner_env)
+            require(all(LOCAL in atom[2] for atom in atoms), f"count predicate must reference {member}")
+            yield [COUNT_MEMBERS, sort, atoms, COMPARISONS.index(comparison_op), natural(threshold)], source
+        else:
+            for invocation, text in self.condition_calls(source):
+                for guard in self.instructions(*invocation, env):
+                    yield guard, text
+
+    def initial_conditions(self, text):
+        try:
+            return unique([g for part in split_outer(text, "&") for g, _ in self.state_conditions(part, {})])
+        except ValueError as error:
+            raise ValueError(f"when initial expects ground current-state conditions: {error}") from None
+
+    def initial_case_ids(self, engine, text):
+        guards = self.initial_conditions(text)
+        require(CONTACT in engine.rels or not any(map(reads_occupancy, guards)),
+                "undeclared occupancy in initial selector")
+        return [dg(cbor(start)).hex() for start in engine.start if engine.guards(start, guards, ())]
+
     def target(self, name, raw_params, goal):
         params = parameters(raw_params)
         env, binders = self.parameter_env(params)
-        conditions = [(guard, source.strip()) for source in goal.split("&")
-                      for guard in self.instructions(*expression(source), env)]
+        conditions = []
+        for source in split_outer(goal, "&"):
+            if source.startswith("occurs "):
+                match = re.fullmatch(r"occurs\s+(.+?)\s*(==|!=|<=|>=|<|>)\s*([0-9]+)", source)
+                require(match, "expected occurs rule >= number (or another count comparison)")
+                op, threshold = COMPARISONS.index(match[2]), natural(match[3])
+                event_count_cap(op, threshold)
+                clause = re.fullmatch(r"(.+?)\s+when\s*\((.+)\)", match[1])
+                if clause:
+                    event = self.event_pattern(clause[1], env)
+                    bound = event_variables(event)
+                    pre_env = {key: entry for key, entry in env.items() if entry[1][1] in bound}
+                    pre = unique([g for part in split_outer(clause[2], "&")
+                                  for g, _ in self.state_conditions(part, pre_env)])
+                    require(pre, "an event precondition must contain a state condition")
+                    guard = [13, event, pre, op, threshold]
+                else:
+                    guard = [10, self.event_pattern(match[1], env), op, threshold]
+                conditions.append((guard, source))
+            elif match := re.fullmatch(r"latest\s*\((.+)\)\s*==\s*(.+)", source):
+                listed = [self.event_pattern(item, env) for item in split_outer(match[1], ",")]
+                events = unique(listed)
+                require(len(events) == len(listed), "latest expects distinct event selectors")
+                require(all(event_variables(event) == event_variables(events[0]) for event in events),
+                        "latest selectors must bind the same query parameters")
+                wanted = 0
+                if match[2] != "none":
+                    selected = self.event_pattern(match[2], env)
+                    require(selected in events, "latest expects one of its listed selectors or none")
+                    wanted = events.index(selected) + 1
+                conditions.append(([14, events, wanted], source))
+            elif source.startswith("sequence "):
+                events = re.split(r"\s+then\s+", source[len("sequence "):])
+                require(len(events) >= 2, "expected sequence rule then rule")
+                conditions.append(([11, [self.event_pattern(event, env) for event in events]], source))
+            else:
+                conditions.extend(self.state_conditions(source, env))
         self.target_parameters[name] = list(params)
         return [binders, unique([g for g, _ in conditions])], conditions
+
+    def event_pattern(self, text, env):
+        match = re.fullmatch(rf"({NAME})(?:\s*\(([^()]*)\))?", text.strip())
+        require(match and match[1] in self.rules, f"event history expects a declared rule, got {text!r}")
+        name, raw = match.groups()
+        if raw is None:
+            return [0, name]
+        args = names(raw) if raw.strip() else []
+        sorts = self.rules[name][0][2]
+        require(len(args) == len(sorts), f"{name} expects {len(sorts)} event arguments")
+        groups = {sort: group for group, (sort, _, _) in self.groups.items()}
+        return [3, name, [self.group_term(arg, groups[sort], env) for arg, sort in zip(args, sorts)]]
+
+    def wire_guard(self, guard):
+        # Specialization can turn one author event into several concrete MolIR rules.
+        if guard[0] in (10, 13):
+            return [guard[0], self.rule_selectors(guard[1]), *guard[2:]]
+        if guard[0] in (11, 14):
+            return [guard[0], [self.rule_selectors(event) for event in guard[1]], *guard[2:]]
+        return guard
 
     def intervention(self, item):
         """Return the display text and a constraint, keeping rule names until specialization."""
@@ -287,17 +419,35 @@ class AuthorModel:
             if constraint[0] == 1:
                 records.append(constraint)
                 continue
-            for rid, (origin, terms) in self.compiled_rules.items():
-                if constraint[1] != origin:
-                    continue
-                if constraint[0] == 0:
-                    records.append([0, rid])
-                    continue
-                values = constraint[2]
-                if all(var or index == value for (var, index), value in zip(terms, values)):
-                    binding = sorted((index, value) for (var, index), value in zip(terms, values) if var)
-                    records.append([3, rid, [value for _, value in binding]])
+            if constraint[0] == 3:
+                constraint = [3, constraint[1], [C(value) for value in constraint[2]]]
+            records.extend(self.rule_selectors(constraint))
         return unique(records)
+
+    def rule_selectors(self, pattern):
+        records = []
+        for rid, (origin, mapping) in self.compiled_rules.items():
+            if pattern[1] != origin:
+                continue
+            if pattern[0] == 0:
+                records.append([0, rid])
+                continue
+            wire_terms, fixed = [], {}
+            for (dynamic, index), term in zip(mapping, pattern[2]):
+                if dynamic:
+                    wire_terms.append((index, term))
+                elif term[0]:
+                    if fixed.setdefault(term[1], index) != index:
+                        break
+                elif term[1] != index:
+                    break
+            else:
+                operands = [term for _, term in sorted(wire_terms)]
+                if fixed or any(kind for kind, _ in operands):
+                    records.append([4, rid, operands, [list(row) for row in sorted(fixed.items())]])
+                else:
+                    records.append([3, rid, [value for _, value in operands]])
+        return records
 
     def rule(self, name, params, body, is_template):
         self.unused(name)
@@ -307,7 +457,8 @@ class AuthorModel:
         if body.startswith("when "):
             pieces = body[5:].split(" -> ")
             require(len(pieces) == 2, "expected when conditions -> effects")
-            guards, writes = (calls(part) for part in pieces)
+            guards = [invocation for invocation, _ in self.condition_calls(pieces[0])]
+            writes = calls(pieces[1])
         else:
             require(not is_template and body.startswith("= "), "expected a rule body")
             application, more_writes, extra_writes = body[2:].partition(" also ")
@@ -330,7 +481,9 @@ class AuthorModel:
                     expanded.append((op, actual))
                 return expanded
 
-            guards = expand(source_guards) + (calls(extra) if separator else [])
+            guards = expand(source_guards)
+            if separator:
+                guards.extend(invocation for invocation, _ in self.condition_calls(extra))
             writes = expand(source_writes) + (calls(extra_writes) if more_writes else [])
         conditions = [g for op, args in guards for g in self.instructions(op, args, env, mechanism=not is_template)]
         effects = [e for op, args in writes for e in self.instructions(op, args, env, True, mechanism=not is_template)]
@@ -425,10 +578,23 @@ class AuthorModel:
             self.rule(match[2], parameters(match[3]), match[4], match[1] == "template")
         elif match := re.fullmatch(rf"query (?:(any|each) )?({NAME})(?:\(([^()]*)\))?\s*=\s*(.+)", line):
             quantifier, name, params, body = match.groups()
-            self.query_quantifiers[name] = int(quantifier == "each")
             self.unused(name)
             goal, sep, interventions = body.partition(" without ")
-            target, conditions = self.target(name, params, goal)
+            goal = goal.strip()
+            if re.fullmatch(NAME, goal):
+                require(goal in self.queries, f"unknown query target {goal}")
+                target, previous_bans = self.queries[goal]
+                require(sep and not previous_bans, "reference a baseline query target followed by without")
+                require(params is None, "a referenced query inherits its target parameters")
+                inherited = self.query_quantifiers[goal]
+                require(quantifier is None or int(quantifier == "each") == inherited,
+                        "a referenced query inherits its initial quantifier")
+                self.query_quantifiers[name] = inherited
+                self.target_parameters[name] = self.target_parameters[goal]
+                conditions = self.query_conditions[goal]
+            else:
+                self.query_quantifiers[name] = int(quantifier == "each")
+                target, conditions = self.target(name, params, goal)
             disabled = []
             for item in re.split(r",(?![^()]*\))", interventions) if sep else ():
                 label, _ = self.intervention(item)
@@ -439,11 +605,17 @@ class AuthorModel:
             name, params, goal = match.groups()
             self.unused(name)
             self.invariants[name], self.query_conditions[name] = self.target(name, params, goal)
-        elif match := re.fullmatch(rf"expect (reachable|unreachable) ({NAME})", line):
-            verdict, query = match.groups()
+        elif match := re.fullmatch(rf"expect (reachable|unreachable) ({NAME})(?: when initial (.+))?", line):
+            verdict, query, scope = match.groups()
             require(query in self.queries, f"unknown query {query}")
-            require(query not in self.expectations, f"duplicate expectation for {query}")
-            self.expectations[query] = verdict
+            if scope is None:
+                require(query not in self.expectations, f"duplicate expectation for {query}")
+                self.expectations[query] = verdict
+            else:
+                guards = self.initial_conditions(scope)
+                require(not any(n == query and existing == guards for n, _, _, existing in self.scoped_expectations),
+                        f"duplicate initial expectation for {query}")
+                self.scoped_expectations.append((query, verdict, scope, guards))
         elif match := re.fullmatch(rf"source ({NAME})\s*=\s*(.+)", line):
             name, metadata = match.groups()
             self.unused(name)

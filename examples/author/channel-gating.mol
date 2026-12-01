@@ -12,9 +12,12 @@ rule close when is(Gate, open) -> set(Gate, closed)
 
 query transported = passed(I, C)
 query via_voltage = passed(I, C) without open_by_signal
+query guaranteed_without_close = transported without close
 query without_opening = passed(I, C) without entering is(Gate, open)
 query open_without_entry = is(Gate, open) without entering is(Gate, open)
+query signal_after_transit = sequence open_by_voltage then close then open_by_signal then transit & latest(open_by_signal, open_by_voltage) == open_by_signal
 expect reachable transported
 expect reachable via_voltage
 expect unreachable without_opening
 expect unreachable open_without_entry
+expect reachable signal_after_transit

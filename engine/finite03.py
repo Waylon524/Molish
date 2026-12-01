@@ -1,6 +1,7 @@
 from collections import deque
 from functools import cached_property
 from itertools import product
+from member_count import COMPARE, OP as COUNT_MEMBERS, member_total
 
 def head(kind,n):
     assert 0 <= n < 2**32
@@ -205,6 +206,9 @@ class Engine:
             elif op==9:
                 x,y=self.args(a,b)
                 if x==y:return False
+            elif op == COUNT_MEMBERS:
+                if not COMPARE[a[2]](member_total(self, s, [op, *a], b), a[3]):
+                    return False
             else:raise ValueError("operation")
         return True
     def domain_bindings(self,sorts):return product(*(sorted(self.sort[t]) for t in sorts))

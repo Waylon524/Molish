@@ -1,0 +1,86 @@
+{
+  "version": 2,
+  "model": "SharedCalibration",
+  "readouts": [
+    {
+      "id": "SpinachIntercept",
+      "source": "Steigmiller2008",
+      "figure": "Fig. 3 caption",
+      "query": "brackets_four",
+      "whenInitial": "all",
+      "reference": {
+        "external": "Shared intercept in the reconstituted ATP synthase equilibrium assay"
+      },
+      "readout": "Standard phosphorylation free energy, central intercept estimate",
+      "window": "Spinach equilibrium regression",
+      "unit": "kJ_per_mol",
+      "frame": "spinach_equilibrium_regression",
+      "values": {
+        "sample": 38
+      },
+      "outcome": "measured"
+    },
+    {
+      "id": "EcoliLow",
+      "source": "Steigmiller2008",
+      "figure": "Fig. 3 caption",
+      "query": "brackets_four",
+      "whenInitial": "all",
+      "reference": {
+        "external": "Shared intercept in the reconstituted ATP synthase equilibrium assay"
+      },
+      "readout": "E. coli fitted H+/ATP at the reported intercept limit",
+      "window": "Refit at 35 kJ/mol",
+      "unit": "H_per_ATP",
+      "frame": "ecoli_equilibrium_regression",
+      "values": {
+        "sample": "3.7"
+      },
+      "outcome": "measured",
+      "via": [
+        "SpinachIntercept.sample"
+      ]
+    },
+    {
+      "id": "EcoliHigh",
+      "source": "Steigmiller2008",
+      "figure": "Fig. 3 caption",
+      "query": "brackets_four",
+      "whenInitial": "all",
+      "reference": {
+        "external": "Shared intercept in the reconstituted ATP synthase equilibrium assay"
+      },
+      "readout": "E. coli fitted H+/ATP at the reported intercept limit",
+      "window": "Refit at 41 kJ/mol",
+      "unit": "H_per_ATP",
+      "frame": "ecoli_equilibrium_regression",
+      "values": {
+        "sample": "4.3"
+      },
+      "outcome": "measured",
+      "via": [
+        "SpinachIntercept.sample"
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "counter": "LowFit",
+      "whenInitial": "all",
+      "take": "EcoliLow.sample",
+      "unit": "H_per_ATP",
+      "frame": "ecoli_equilibrium_regression",
+      "targetUnit": "tenth_H_per_ATP",
+      "scale": 10
+    },
+    {
+      "counter": "HighFit",
+      "whenInitial": "all",
+      "take": "EcoliHigh.sample",
+      "unit": "H_per_ATP",
+      "frame": "ecoli_equilibrium_regression",
+      "targetUnit": "tenth_H_per_ATP",
+      "scale": 10
+    }
+  ]
+}

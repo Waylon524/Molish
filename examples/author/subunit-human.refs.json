@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "model": "SubunitReadout",
+  "modelDigest": "fd553334606d40be8bd671ec97ce3cdff33f20e924bb0ddd31bacb85f4abda70",
+  "entities": {
+    "Beta1": {"kind": "protein", "taxon": "NCBITaxon:9606", "id": "UniProtKB:P06576", "homologousTo": ["UniProtKB:P00829"]},
+    "Beta2": {"kind": "protein", "taxon": "NCBITaxon:9606", "id": "UniProtKB:P06576", "homologousTo": ["UniProtKB:P00829"]}
+  }
+}

@@ -1,0 +1,21 @@
+# One budding-yeast origin, followed from G1 into a single S phase.
+# Loaded Mcm2-7 licenses the origin. Firing consumes that origin-local license.
+# Firing history is tracked only by the queries that read it.
+# The phase guard summarizes overlapping CDK controls (Nguyen et al., doi:10.1038/35082600).
+model OriginLicensing
+entities Origin = Ori
+entities Cell = Yeast
+state Phase of Yeast = G1, S
+state License of Ori = empty, loaded
+
+rule load_mcm when is(Phase, G1) & is(License, empty) -> set(License, loaded)
+rule enter_s when is(Phase, G1) -> set(Phase, S)
+rule fire when is(Phase, S) & is(License, loaded) -> set(License, empty)
+
+query ready = is(Phase, S) & is(License, loaded)
+query initiated = occurs fire >= 1
+query without_loading = initiated without load_mcm
+invariant at_most_once = not (occurs fire >= 2)
+expect reachable ready
+expect reachable initiated
+expect unreachable without_loading

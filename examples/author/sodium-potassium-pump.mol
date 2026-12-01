@@ -1,0 +1,37 @@
+# Two forward turnovers of one Na/K pump with finite, closed ion pools.
+# Four events group ion binding, occlusion, phosphorylation and release.
+# Voltage, rates, reverse cycling and other ion transport are outside this model.
+# Garrahan & Glynn, doi:10.1113/jphysiol.1967.sp008297; Kanai et al., PMID 24089211.
+model SodiumPotassiumPump
+entities Compartment = Cytosol, Outside
+entities Transporter = Pump
+state Gate of Pump = inward, sodium_occluded, outward, potassium_occluded
+counter NaIn of Cytosol unit ion max 6
+counter NaHeld of Pump unit ion max 3
+counter NaOut of Outside unit ion max 6
+counter KOut of Outside unit ion max 4
+counter KHeld of Pump unit ion max 2
+counter KIn of Cytosol unit ion max 4
+counter ATP of Cytosol unit adenylate max 2
+counter ADP of Cytosol unit adenylate max 2
+initial NaIn = 6 & KOut = 4 & ATP = 2
+
+rule load_na when is(Gate, inward) & NaIn >= 3 & ATP >= 1 -> decrease NaIn by 3 & increase NaHeld by 3 & decrease ATP by 1 & increase ADP by 1 & set(Gate, sodium_occluded)
+rule release_na when is(Gate, sodium_occluded) & NaHeld >= 3 -> decrease NaHeld by 3 & increase NaOut by 3 & set(Gate, outward)
+rule load_k when is(Gate, outward) & KOut >= 2 -> decrease KOut by 2 & increase KHeld by 2 & set(Gate, potassium_occluded)
+rule release_k when is(Gate, potassium_occluded) & KHeld >= 2 -> decrease KHeld by 2 & increase KIn by 2 & set(Gate, inward)
+
+query exported = NaOut >= 3
+query exported_without_k = exported without load_k
+query completed = sequence load_na then release_na then load_k then release_k
+query without_k = completed without load_k
+query two_cycles = occurs release_k >= 2
+invariant sodium_conserved = not (NaIn + NaHeld + NaOut != 6)
+invariant potassium_conserved = not (KOut + KHeld + KIn != 4)
+invariant adenylate_conserved = not (ATP + ADP != 2)
+invariant exchange_at_reset = not (is(Gate, inward) & 2 * NaOut != 3 * KIn)
+expect reachable exported
+expect reachable exported_without_k
+expect reachable completed
+expect unreachable without_k
+expect reachable two_cycles

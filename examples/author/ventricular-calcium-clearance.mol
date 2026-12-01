@@ -1,0 +1,42 @@
+# A closed, two-Ca pulse accounting experiment in a ventricular myocyte.
+# Release moves two Ca from SR into cytosol. In its coupled forward mode SERCA
+# can return both at the cost of one ATP; forward NCX can export one at a time.
+# The drive cases permit net extrusion or no NCX flux. ATP availability and
+# drive are independently fixed at the start. Other fluxes/buffers are omitted.
+# Bassani et al., PMID 8046643; SR pump coupling measurements, PMID 6234821.
+model VentricularCalciumClearance
+entities Compartment = SR, Cytosol, Outside
+state Release of SR = ready, spent
+state Drive of Outside readonly = outward_Ca, balanced
+counter Stored of SR unit calcium max 2
+counter Free of Cytosol unit calcium max 2
+counter Exported of Outside unit calcium max 2
+counter ATP of Cytosol unit adenylate max 1
+counter ADP of Cytosol unit adenylate max 1
+initial Stored = 2
+initial case ATP = 1 & is(Drive, outward_Ca)
+initial case ATP = 1 & is(Drive, balanced)
+initial case ADP = 1 & is(Drive, outward_Ca)
+initial case ADP = 1 & is(Drive, balanced)
+
+rule release when is(Release, ready) & Stored >= 2 -> decrease Stored by 2 & increase Free by 2 & set(Release, spent)
+rule reuptake when Free >= 2 & ATP >= 1 -> decrease Free by 2 & increase Stored by 2 & decrease ATP by 1 & increase ADP by 1
+rule extrude when is(Drive, outward_Ca) & Free >= 1 -> decrease Free by 1 & increase Exported by 1
+
+query cleared = occurs release >= 1 & Free == 0
+query each clears_in_every_case = occurs release >= 1 & Free == 0
+query refilled = occurs release >= 1 & Stored == 2
+query clear_without_pump = cleared without reuptake
+query refill_without_pump = refilled without reuptake
+query same_pulse_two_exports = sequence release then extrude then extrude & Free == 0
+invariant calcium_conserved = not (Stored + Free + Exported != 2)
+invariant adenylates_conserved = not (ATP + ADP != 1)
+expect reachable cleared
+expect reachable cleared when initial ATP == 1
+expect reachable cleared when initial ATP == 0 & is(Drive, outward_Ca)
+expect unreachable cleared when initial ATP == 0 & is(Drive, balanced)
+expect unreachable clears_in_every_case
+expect reachable refilled
+expect reachable clear_without_pump
+expect unreachable refill_without_pump
+expect reachable same_pulse_two_exports

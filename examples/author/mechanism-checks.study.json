@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "budgets": {"maxChecks": 100000, "analysisBudget": 100000, "bindingBudget": 1000},
+  "tasks": [
+    {
+      "id": "gate",
+      "model": {"path": "channel-gating.mol", "sha256": "0a75dd74f730f736a9916a40fab0ac70bd0c5651a429b99e37404d5b08609551"},
+      "check": ["--minimal-supports", "transported", "open_by_signal", "open_by_voltage", "transit", "--story", "signal_after_transit", "4", "--story", "signal_after_transit", "goal", "--must-reach", "transported", "--must-reach", "guaranteed_without_close", "--must-reach", "without_opening", "--analysis-budget", "100000"],
+      "expect": [
+        {"path": ["minimalSupports", 0, "sets", 0, "rules"], "equals": ["open_by_signal", "transit"]},
+        {"path": ["minimalSupports", 0, "sets", 1, "rules"], "equals": ["open_by_voltage", "transit"]},
+        {"path": ["stories", 0, "cases", 0, "retainedSteps"], "equals": [3, 4]},
+        {"path": ["stories", 1, "cases", 0, "retainedSteps"], "equals": [1, 2, 3, 4]},
+        {"path": ["mustReach", 0, "cases", 0, "kind"], "equals": "cycle"},
+        {"path": ["mustReach", 1, "verdict"], "equals": "YES"},
+        {"path": ["mustReach", 2, "cases", 0, "kind"], "equals": "deadlock"}
+      ]
+    },
+    {
+      "id": "sumo",
+      "model": {"path": "sumo-handoff.mol", "sha256": "c85185d5311152359227ab709441f2fa5cf24759cbc7a112d053bc0ceabcafc1"},
+      "check": ["--minimal-supports", "product_A", "handoff", "conjugate", "--minimal-supports", "product_B", "handoff", "conjugate"],
+      "expect": [
+        {"path": ["minimalSupports", 0, "sets", 0, "rules"], "equals": ["handoff", "conjugate"]},
+        {"path": ["minimalSupports", 1, "sets", 0, "rules"], "equals": ["conjugate"]}
+      ]
+    },
+    {
+      "id": "subunits",
+      "model": {"path": "subunit-readout.mol", "sha256": "91e1998202819308e10ff6a87157ed5d844efc0881338d797b5bfae8e5a056f4"},
+      "entityRefs": {"path": "subunit-human.refs.json", "sha256": "80518acde62888f5dd41f508079dd941431fd08fde65dd50f5679f0948f10bae"},
+      "check": ["--observable", "two_marked", "tagged", "s", "--observable", "two_marked", "tagged", "c"],
+      "expect": [
+        {"path": ["observables", 0, "cases", 0, "steps", 2, "count"], "equals": 2},
+        {"path": ["observables", 1, "cases", 0, "steps", 2, "count"], "equals": 1},
+        {"path": ["entityRefs", "entities", "Beta1", "id"], "equals": "UniProtKB:P06576"}
+      ]
+    },
+    {
+      "id": "calibration",
+      "model": {"path": "rotary-literature/calibration.mol", "sha256": "e0d47e8241597064e0706b8676936bbfb7a9931dc6a182e87c9cc7f3b2ff04e3"},
+      "readouts": {"path": "rotary-literature/calibration.readouts.json", "sha256": "3af1421b049ed3bb34f17cd94ee5ed2cf56c410313ea6bbf8c13479c0aa8dbd5"},
+      "check": ["--withdraw-source", "Steigmiller2008", "brackets_four"],
+      "expect": [
+        {"path": ["queries", "brackets_four", "verdict"], "equals": "YES"},
+        {"path": ["sourceWithdrawals", 0, "inputEvidenceStatus"], "equals": "requires-reassessment"}
+      ]
+    },
+    {
+      "id": "rotor",
+      "model": {"path": "rotary-literature/angle-analysis.mol", "sha256": "b3d9449ff367f92326a279283ccc5ef9d90600c7e6e2118ecfad9f7724735120"},
+      "check": ["--threshold", "gaps3_zero", "gaps3_tick", "54600", "1/1820", "--threshold", "positions3_zero", "positions3_tick", "109200", "1/3640"],
+      "expect": [
+        {"path": ["thresholds", 0, "minimumValue"], "equals": "36/13"},
+        {"path": ["thresholds", 1, "minimumValue"], "equals": "18/13"}
+      ]
+    }
+  ]
+}

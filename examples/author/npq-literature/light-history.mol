@@ -1,0 +1,78 @@
+# Observed contrasts in Arabidopsis leaves. Each protocol names its own
+# comparison. Genotype labels group loss-of-function classes across studies;
+# they do not assert identical alleles. A missing row means no encoded result.
+model NPQLightHistory
+entities Protocol = AcuteLowProbe, GreenPair, SteadyDecay, LongExposure, GrowthHistory
+entities Genotype = WT, VDEdef, ZEPdef, PsbSdef, STN7def, VTC2def
+entities Finding = FasterTransient, RaisedPeak, SamePeak, LowerPeak, NoTransient, LargerSecondNPQ, ShorterLag, MidDecay, SlowNPQ, NoZ, FasterTotalNPQ, NoGrowthShift
+entities Sample = Leaf
+static observed(Protocol, Genotype, Finding)
+fact observed(AcuteLowProbe, WT, FasterTransient) & observed(AcuteLowProbe, WT, RaisedPeak)
+fact observed(AcuteLowProbe, VDEdef, FasterTransient) & observed(AcuteLowProbe, VDEdef, SamePeak)
+fact observed(AcuteLowProbe, ZEPdef, FasterTransient) & observed(AcuteLowProbe, ZEPdef, LowerPeak)
+fact observed(AcuteLowProbe, PsbSdef, NoTransient)
+fact observed(GreenPair, WT, LargerSecondNPQ) & observed(GreenPair, ZEPdef, ShorterLag)
+fact observed(SteadyDecay, WT, MidDecay) & observed(SteadyDecay, STN7def, MidDecay)
+fact observed(LongExposure, VDEdef, SlowNPQ) & observed(LongExposure, VDEdef, NoZ)
+fact observed(GrowthHistory, VTC2def, FasterTotalNPQ) & observed(GrowthHistory, VDEdef, NoGrowthShift)
+
+# Replay the order of the acute experiment only. Durations and irradiances
+# label the paper's exposures. Rule steps carry no physical time unit.
+state Stage of Leaf = darkAdapted, highLight, darkInterval, lowProbe
+rule preilluminate when is(Stage, darkAdapted) -> set(Stage, highLight)
+rule dark_interval when is(Stage, highLight) -> set(Stage, darkInterval)
+rule weak_probe when is(Stage, darkInterval) -> set(Stage, lowProbe)
+
+source Kalituho2007 = literature "Plant Physiology" "Figs 2-4, Table III" "2007" "https://doi.org/10.1104/pp.107.095562"
+source Joliot2010 = literature "PNAS" "Fig 1A" "2010" "https://doi.org/10.1073/pnas.1006399107"
+source Nilkens2010 = literature "Biochim Biophys Acta" "Fig 4A-B, Table 2" "2010" "https://doi.org/10.1016/j.bbabio.2010.01.001"
+source Kress2017 = literature "Front Plant Sci" "Figs 1, 6E; Results" "2017" "https://doi.org/10.3389/fpls.2017.02094"
+source Kappel2025 = literature "J Exp Bot" "Figs 2D, 4A and S7" "2025" "https://doi.org/10.1093/jxb/eraf035"
+claim Kalituho2007 observation supports fact observed(AcuteLowProbe, WT, FasterTransient)
+claim Kalituho2007 observation supports fact observed(AcuteLowProbe, WT, RaisedPeak)
+claim Kalituho2007 observation supports fact observed(AcuteLowProbe, VDEdef, FasterTransient)
+claim Kalituho2007 observation supports fact observed(AcuteLowProbe, VDEdef, SamePeak)
+claim Kalituho2007 observation supports fact observed(AcuteLowProbe, ZEPdef, FasterTransient)
+claim Kalituho2007 observation supports fact observed(AcuteLowProbe, ZEPdef, LowerPeak)
+claim Kalituho2007 observation supports fact observed(AcuteLowProbe, PsbSdef, NoTransient)
+claim Kalituho2007 literature supports rule preilluminate
+claim Kalituho2007 literature supports rule dark_interval
+claim Kalituho2007 literature supports rule weak_probe
+claim Joliot2010 observation supports fact observed(GreenPair, WT, LargerSecondNPQ)
+claim Joliot2010 observation supports fact observed(GreenPair, ZEPdef, ShorterLag)
+claim Nilkens2010 observation supports fact observed(SteadyDecay, WT, MidDecay)
+claim Nilkens2010 observation supports fact observed(SteadyDecay, STN7def, MidDecay)
+claim Kress2017 observation supports fact observed(LongExposure, VDEdef, SlowNPQ)
+claim Kress2017 observation supports fact observed(LongExposure, VDEdef, NoZ)
+claim Kappel2025 observation supports fact observed(GrowthHistory, VTC2def, FasterTotalNPQ)
+claim Kappel2025 observation supports fact observed(GrowthHistory, VDEdef, NoGrowthShift)
+
+query wt_history = sequence preilluminate then dark_interval then weak_probe & observed(AcuteLowProbe, WT, FasterTransient) & observed(AcuteLowProbe, WT, RaisedPeak)
+query faster_same_peak(g: Genotype) = observed(AcuteLowProbe, g, FasterTransient) & observed(AcuteLowProbe, g, SamePeak)
+query faster_lower_peak(g: Genotype) = observed(AcuteLowProbe, g, FasterTransient) & observed(AcuteLowProbe, g, LowerPeak)
+query missing_transient = observed(AcuteLowProbe, PsbSdef, NoTransient)
+query paired_green = observed(GreenPair, WT, LargerSecondNPQ) & observed(GreenPair, ZEPdef, ShorterLag)
+query middle_phase_without_STN7 = observed(SteadyDecay, STN7def, MidDecay) & observed(SteadyDecay, WT, MidDecay)
+query slow_without_z(g: Genotype) = observed(LongExposure, g, SlowNPQ) & observed(LongExposure, g, NoZ)
+query growth_acceleration(g: Genotype) = observed(GrowthHistory, g, FasterTotalNPQ)
+query different_history_responses(g: Genotype) = observed(AcuteLowProbe, g, FasterTransient) & observed(GrowthHistory, g, NoGrowthShift)
+expect reachable wt_history
+expect reachable faster_same_peak
+expect reachable faster_lower_peak
+expect reachable missing_transient
+expect reachable paired_green
+expect reachable middle_phase_without_STN7
+expect reachable slow_without_z
+expect reachable growth_acceleration
+expect reachable different_history_responses
+
+# Can a single monotone ordering shared by genotypes explain both readouts?
+# Plateaus are compatible with either orientation. Only strict reversals count.
+entities Orientation = CoIncreasing, Opposed
+static disproved_by(Orientation, Finding)
+fact disproved_by(CoIncreasing, LowerPeak) & disproved_by(Opposed, RaisedPeak)
+source OrderTest = human "Molish trial" "shared monotone readout hypothesis" "1" "urn:molish:npq:order"
+claim OrderTest assumption supports fact disproved_by(CoIncreasing, LowerPeak)
+claim OrderTest assumption supports fact disproved_by(Opposed, RaisedPeak)
+query rejected_order(h: Orientation, g: Genotype, p: Finding) = observed(AcuteLowProbe, g, FasterTransient) & observed(AcuteLowProbe, g, p) & disproved_by(h, p)
+expect reachable rejected_order

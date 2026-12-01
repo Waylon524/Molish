@@ -1,0 +1,32 @@
+# One import episode of the mature SREBP2 transcription factor. One cargo entity
+# represents the transport-competent unit. Pore transit is a single step.
+# Nuclear Ran nucleotide exchange is a net event. Receptor recycling and the
+# maintenance of the Ran gradient lie outside this model.
+model NuclearCargoImport
+entities Protein = ImportinBeta, MatureSREBP2, Ran
+entities Compartment = Cytosol, Nucleoplasm
+static recognizes(Protein, Protein)
+fact recognizes(ImportinBeta, MatureSREBP2)
+dynamic located(Protein, Compartment) key(1)
+dynamic partner(Protein, Protein) key(1) key(2)
+state Nucleotide of Ran = GDP, GTP
+initial located(ImportinBeta, Cytosol) & located(MatureSREBP2, Cytosol) & located(Ran, Nucleoplasm)
+
+rule load(r: Protein, c: Protein) when recognizes(r, c) & located(r, Cytosol) & located(c, Cytosol) & none partner(r, _) & none partner(_, c) -> add partner(r, c)
+rule cross_pore(r: Protein, c: Protein) when recognizes(r, c) & partner(r, c) & located(r, Cytosol) & located(c, Cytosol) -> remove located(r, Cytosol) & add located(r, Nucleoplasm) & remove located(c, Cytosol) & add located(c, Nucleoplasm)
+rule exchange when located(Ran, Nucleoplasm) & is(Nucleotide, GDP) -> set(Nucleotide, GTP)
+rule release(r: Protein, c: Protein) when recognizes(r, c) & partner(r, c) & located(r, Nucleoplasm) & located(c, Nucleoplasm) & located(Ran, Nucleoplasm) & is(Nucleotide, GTP) -> remove partner(r, c) & add partner(r, Ran)
+
+source Nagoshi1999 = literature "Molecular Biology of the Cell" "PMID 10397761" "1999" "https://pubmed.ncbi.nlm.nih.gov/10397761/"
+claim Nagoshi1999 literature supports fact recognizes(ImportinBeta, MatureSREBP2)
+
+query arrived_bound = located(MatureSREBP2, Nucleoplasm) & partner(ImportinBeta, MatureSREBP2)
+query arrived_bound_without_GTP = arrived_bound without entering is(Nucleotide, GTP)
+query released = located(MatureSREBP2, Nucleoplasm) & none partner(_, MatureSREBP2)
+query released_without_GTP = released without entering is(Nucleotide, GTP)
+invariant together(r: Protein, c: Protein, x: Compartment, y: Compartment) = not (partner(r, c) & located(r, x) & located(c, y) & x != y)
+invariant localized(p: Protein) = not (none located(p, _))
+expect reachable arrived_bound
+expect reachable arrived_bound_without_GTP
+expect reachable released
+expect unreachable released_without_GTP

@@ -1,0 +1,94 @@
+# Structural counts and fitted thermodynamic H+/ATP ratios refer to different assays.
+model RotaryStoichiometry
+entities Specimen = Bovine, Yeast, Ecoli, BacillusOF4, Spinach, Spirulina, BacillusPS3
+entities Count = C8, C10, C13, C14, C15
+entities Assay = Pair2008, Pair2012, Thermophile2017, Control2025
+entities Estimate = V40W03, V40W02, V29W02, V39W03, V33W01, V30W02
+entities Calculation = Sensitivity
+static ringSize(Specimen, Count)
+static fitted(Specimen, Assay, Estimate)
+
+source Watt2010 = literature "PNAS" "10.1073/pnas.1011099107" "2010" "https://doi.org/10.1073/pnas.1011099107"
+fact ringSize(Bovine, C8)
+claim Watt2010 observation supports fact ringSize(Bovine, C8)
+source Symersky2012 = literature "Nat Struct Mol Biol" "10.1038/nsmb.2284" "2012" "https://doi.org/10.1038/nsmb.2284"
+fact ringSize(Yeast, C10)
+claim Symersky2012 observation supports fact ringSize(Yeast, C10)
+source Sobti2020 = literature "Nat Commun" "10.1038/s41467-020-16387-2" "2020" "https://doi.org/10.1038/s41467-020-16387-2"
+fact ringSize(Ecoli, C10)
+claim Sobti2020 observation supports fact ringSize(Ecoli, C10)
+source Preiss2010 = literature "PLoS Biol" "10.1371/journal.pbio.1000443" "2010" "https://doi.org/10.1371/journal.pbio.1000443"
+fact ringSize(BacillusOF4, C13)
+claim Preiss2010 observation supports fact ringSize(BacillusOF4, C13)
+source Vollmar2009 = literature "J Biol Chem" "10.1074/jbc.M109.006916" "2009" "https://doi.org/10.1074/jbc.M109.006916"
+fact ringSize(Spinach, C14)
+claim Vollmar2009 observation supports fact ringSize(Spinach, C14)
+source Pogoryelov2005 = literature "EMBO Rep" "10.1038/sj.embor.7400517" "2005" "https://doi.org/10.1038/sj.embor.7400517"
+source Pogoryelov2009 = literature "Nat Struct Mol Biol" "10.1038/nsmb.1678" "2009" "https://doi.org/10.1038/nsmb.1678"
+fact ringSize(Spirulina, C15)
+claim Pogoryelov2005 observation supports fact ringSize(Spirulina, C15)
+claim Pogoryelov2009 observation supports fact ringSize(Spirulina, C15)
+
+# VxyW0z denotes a published central value x.y with reported width 0.z.
+# The definition of that width and the fit constraints are paper-specific.
+source Steigmiller2008 = literature "PNAS" "10.1073/pnas.0708356105" "2008" "https://doi.org/10.1073/pnas.0708356105"
+fact fitted(Ecoli, Pair2008, V40W03) & fitted(Spinach, Pair2008, V40W02)
+claim Steigmiller2008 observation supports fact fitted(Ecoli, Pair2008, V40W03)
+claim Steigmiller2008 observation supports fact fitted(Spinach, Pair2008, V40W02)
+source Petersen2012 = literature "PNAS" "10.1073/pnas.1202799109" "2012" "https://doi.org/10.1073/pnas.1202799109"
+fact fitted(Yeast, Pair2012, V29W02) & fitted(Spinach, Pair2012, V39W03)
+claim Petersen2012 observation supports fact fitted(Yeast, Pair2012, V29W02)
+claim Petersen2012 observation supports fact fitted(Spinach, Pair2012, V39W03)
+source Soga2017 = literature "PNAS" "10.1073/pnas.1700801114" "2017" "https://doi.org/10.1073/pnas.1700801114"
+fact fitted(BacillusPS3, Thermophile2017, V33W01)
+claim Soga2017 observation supports fact fitted(BacillusPS3, Thermophile2017, V33W01)
+source Hamaguchi2025 = literature "Nat Commun" "10.1038/s41467-025-61227-w" "2025" "https://doi.org/10.1038/s41467-025-61227-w"
+fact fitted(BacillusPS3, Control2025, V30W02)
+claim Hamaguchi2025 observation supports fact fitted(BacillusPS3, Control2025, V30W02)
+
+query measured_ring(s: Specimen, n: Count) = ringSize(s, n)
+query bovine_eight = ringSize(Bovine, C8)
+query yeast_ten = ringSize(Yeast, C10)
+query ecoli_ten = ringSize(Ecoli, C10)
+query of4_thirteen = ringSize(BacillusOF4, C13)
+query spinach_fourteen = ringSize(Spinach, C14)
+query spirulina_fifteen = ringSize(Spirulina, C15)
+query same_ring_distinct_fits = ringSize(Ecoli, C10) & ringSize(Yeast, C10) & fitted(Ecoli, Pair2008, V40W03) & fitted(Yeast, Pair2012, V29W02)
+query spinach_references = fitted(Spinach, Pair2008, V40W02) & fitted(Spinach, Pair2012, V39W03)
+query thermophile_controls = fitted(BacillusPS3, Thermophile2017, V33W01) & fitted(BacillusPS3, Control2025, V30W02)
+
+# Four point estimates or one reported width on either side of each.
+# Arithmetic steps select inputs to a contrast; they carry no physical time.
+state Mode of Sensitivity = unset, nominal, corner
+counter E08 of Sensitivity unit tenth_ratio max 43
+counter S08 of Sensitivity unit tenth_ratio max 42
+counter Y12 of Sensitivity unit tenth_ratio max 31
+counter S12 of Sensitivity unit tenth_ratio max 42
+rule centers when is(Mode, unset) & fitted(Ecoli, Pair2008, V40W03) & fitted(Spinach, Pair2008, V40W02) & fitted(Yeast, Pair2012, V29W02) & fitted(Spinach, Pair2012, V39W03) -> set(Mode, nominal) & increase E08 by 40 & increase S08 by 40 & increase Y12 by 29 & increase S12 by 39
+rule lower_edges when is(Mode, unset) & fitted(Ecoli, Pair2008, V40W03) & fitted(Spinach, Pair2008, V40W02) & fitted(Yeast, Pair2012, V29W02) & fitted(Spinach, Pair2012, V39W03) -> set(Mode, corner) & increase E08 by 37 & increase S08 by 38 & increase Y12 by 27 & increase S12 by 36
+rule upper_E08 when is(Mode, corner) & E08 == 37 -> increase E08 by 6
+rule upper_S08 when is(Mode, corner) & S08 == 38 -> increase S08 by 4
+rule upper_Y12 when is(Mode, corner) & Y12 == 27 -> increase Y12 by 4
+rule upper_S12 when is(Mode, corner) & S12 == 36 -> increase S12 by 6
+
+# Difference of within-study contrasts = (E08 - S08) - (Y12 - S12).
+query nominal_one = is(Mode, nominal) & E08 + S12 == S08 + Y12 + 10
+query can_tie = is(Mode, corner) & E08 + S12 == S08 + Y12
+query can_reach_two = is(Mode, corner) & E08 + S12 == S08 + Y12 + 20
+query reverses = is(Mode, corner) & E08 + S12 < S08 + Y12
+query exceeds_two = is(Mode, corner) & E08 + S12 > S08 + Y12 + 20
+expect reachable measured_ring
+expect reachable bovine_eight
+expect reachable yeast_ten
+expect reachable ecoli_ten
+expect reachable of4_thirteen
+expect reachable spinach_fourteen
+expect reachable spirulina_fifteen
+expect reachable same_ring_distinct_fits
+expect reachable spinach_references
+expect reachable thermophile_controls
+expect reachable nominal_one
+expect reachable can_tie
+expect reachable can_reach_two
+expect unreachable reverses
+expect unreachable exceeds_two

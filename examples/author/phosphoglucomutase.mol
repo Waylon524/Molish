@@ -1,0 +1,23 @@
+# One forward turnover from enzyme-bound glucose 1-phosphate to glucose 6-phosphate.
+# Names label phosphoryl groups by their initial origin. The enzyme serine and
+# both sugar carbons denote attachment sites on this one enzyme-substrate pair.
+# Binding, reorientation and exchange with bulk solution are outside this model.
+# Flux experiments (PMID 5726186) and bound intermediates by NMR (PMID 6230103).
+model Phosphoglucomutase
+entities Phosphate = EnzymeP, SugarP
+entities Site = Ser, C1, C6
+dynamic attached(Phosphate, Site) key(1) key(2)
+initial attached(EnzymeP, Ser) & attached(SugarP, C1)
+
+template transfer(p: entity, src: entity, dst: entity) when attached(p, src) & none attached(_, dst) -> remove attached(p, src) & add attached(p, dst)
+rule donate(p: Phosphate, q: Phosphate) = transfer(p, Ser, C6) when attached(q, C1)
+rule recover(q: Phosphate, p: Phosphate) = transfer(q, C1, Ser) when attached(p, C6)
+
+query bisphosphate = attached(EnzymeP, C6) & attached(SugarP, C1) & none attached(_, Ser)
+query product(sugar: Phosphate, enzyme: Phosphate) = attached(sugar, C6) & attached(enzyme, Ser) & none attached(_, C1)
+query traced_product = attached(EnzymeP, C6) & attached(SugarP, Ser) & none attached(_, C1)
+invariant phosphate_retained(p: Phosphate) = not (none attached(p, _))
+invariant correct_origin = not (attached(SugarP, C6))
+expect reachable bisphosphate
+expect reachable product
+expect reachable traced_product

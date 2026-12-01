@@ -1,0 +1,26 @@
+# External controls: isolated pea chloroplasts and spinach thylakoids.
+# Each assay is a published comparison, independent of the Arabidopsis cases.
+model PreloadControls
+entities Assay = PeaSecondLight, SpinachReduced, SpinachFerricyanide
+entities Finding = LaterDeEpoxidationBlocked, QuenchingFasterAndLarger, AscorbateInBothArms, PreilluminationRaisesQuenching, QELikeSpectrum, ReversedByAscorbate, DistinctFromQESpectrum
+static observed(Assay, Finding)
+fact observed(PeaSecondLight, LaterDeEpoxidationBlocked) & observed(PeaSecondLight, QuenchingFasterAndLarger) & observed(PeaSecondLight, AscorbateInBothArms)
+fact observed(SpinachReduced, PreilluminationRaisesQuenching) & observed(SpinachReduced, QELikeSpectrum)
+fact observed(SpinachFerricyanide, ReversedByAscorbate) & observed(SpinachFerricyanide, DistinctFromQESpectrum)
+
+source Gilmore1991 = literature "Plant Physiology" "Fig 6 and legend" "1991" "https://doi.org/10.1104/pp.96.2.635"
+source Rees1992 = literature "Photosynth Res" "PMID 24407925, abstract" "1992" "https://doi.org/10.1007/BF00049532"
+claim Gilmore1991 observation supports fact observed(PeaSecondLight, LaterDeEpoxidationBlocked)
+claim Gilmore1991 observation supports fact observed(PeaSecondLight, QuenchingFasterAndLarger)
+claim Gilmore1991 observation supports fact observed(PeaSecondLight, AscorbateInBothArms)
+claim Rees1992 observation supports fact observed(SpinachReduced, PreilluminationRaisesQuenching)
+claim Rees1992 observation supports fact observed(SpinachReduced, QELikeSpectrum)
+claim Rees1992 observation supports fact observed(SpinachFerricyanide, ReversedByAscorbate)
+claim Rees1992 observation supports fact observed(SpinachFerricyanide, DistinctFromQESpectrum)
+
+query preload_with_vde_blocked = observed(PeaSecondLight, LaterDeEpoxidationBlocked) & observed(PeaSecondLight, QuenchingFasterAndLarger) & observed(PeaSecondLight, AscorbateInBothArms)
+query reduced_pH_titration = observed(SpinachReduced, PreilluminationRaisesQuenching) & observed(SpinachReduced, QELikeSpectrum)
+query ascorbate_reverses_other_signal(a: Assay) = observed(a, ReversedByAscorbate) & observed(a, DistinctFromQESpectrum)
+expect reachable preload_with_vde_blocked
+expect reachable reduced_pH_titration
+expect reachable ascorbate_reverses_other_signal

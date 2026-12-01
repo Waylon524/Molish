@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "model": "PsbSResponse",
+  "readouts": [
+    {
+      "id": "L5_qE",
+      "source": "LiExcess2002",
+      "figure": "Fig. 4 and accompanying text, overexpression line L5",
+      "query": "above_wild_type",
+      "whenInitial": "is(Assay, leaf_expression) & Dose == 3",
+      "reference": {"whenInitial": "is(Assay, leaf_expression) & Dose == 2"},
+      "readout": "qE amplitude estimated from dark relaxation",
+      "window": "10 min at 2,000 µmol photons m⁻² s⁻¹, followed by dark recovery",
+      "unit": "dimensionless",
+      "values": {"sample": 3.4, "reference": 1.7},
+      "outcome": "higher"
+    },
+    {
+      "id": "native_double_mutant",
+      "source": "Chen2025",
+      "figure": "Fig. 2B–C, E69Q/E173Q and unmodified PsbS complementation lines",
+      "query": "appreciable_qE",
+      "whenInitial": "is(Assay, leaf_sensor_native_dose) & Dose == 2 & Sites == 0",
+      "reference": {"whenInitial": "is(Assay, leaf_sensor_native_dose) & Dose == 2 & Sites == 2"},
+      "readout": "NPQ amplitude",
+      "window": "5 min illumination at 700 µmol photons m⁻² s⁻¹",
+      "outcome": "lower"
+    },
+    {
+      "id": "native_restoration",
+      "source": "Chen2025",
+      "figure": "Fig. 2C and Supplemental Fig. 4, unmodified PsbS complementation line",
+      "query": "leaf_reference",
+      "whenInitial": "is(Assay, leaf_sensor_native_dose) & Dose == 2 & Sites == 2",
+      "reference": {"external": "Wild-type Arabidopsis control from Chen et al., Fig. 2C"},
+      "readout": "NPQ amplitude in the qE complementation assay",
+      "window": "End of 5 min illumination at 700 µmol photons m⁻² s⁻¹",
+      "outcome": "similar"
+    }
+  ]
+}

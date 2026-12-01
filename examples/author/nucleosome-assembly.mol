@@ -1,0 +1,28 @@
+# Each DNA template starts with one deposited (H3-H4)2 tetramer.
+# D1 and D2 are the entire pool of H2A-H2B dimers. Only forward deposition is modeled.
+# PMID 16531623: https://pubmed.ncbi.nlm.nih.gov/16531623/
+model NucleosomeAssembly
+entities Template = DNA_A, DNA_B
+entities Dimer = D1, D2
+dynamic loaded(Dimer, Template) key(1)
+
+rule deposit(d: Dimer, t: Template) when none loaded(d, _) -> add loaded(d, t)
+
+query hexasome = loaded(D1, DNA_A) & none loaded(D2, _)
+query nucleosome(t: Template, a: Dimer, b: Dimer) = loaded(a, t) & loaded(b, t) & a != b
+query full_templates(t: Template) = count(d: Dimer where loaded(d, t)) >= 2
+query split = loaded(D1, DNA_A) & loaded(D2, DNA_B)
+query split_only = nucleosome without deposit(D1, DNA_B), deposit(D2, DNA_A)
+query full_after_split = full_templates without deposit(D1, DNA_B), deposit(D2, DNA_A)
+query two_deposits = occurs deposit >= 2
+query two_split_deposits = two_deposits without deposit(D1, DNA_B), deposit(D2, DNA_A)
+invariant cannot_finish_both(a: Dimer, b: Dimer, c: Dimer, d: Dimer) = not (loaded(a, DNA_A) & loaded(b, DNA_A) & a != b & loaded(c, DNA_B) & loaded(d, DNA_B) & c != d)
+
+expect reachable hexasome
+expect reachable nucleosome
+expect reachable full_templates
+expect unreachable full_after_split
+expect reachable split
+expect unreachable split_only
+expect reachable two_deposits
+expect reachable two_split_deposits

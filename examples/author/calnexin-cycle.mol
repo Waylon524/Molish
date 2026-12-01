@@ -1,0 +1,31 @@
+# Two clients in the ER, each with one initially monoglucosylated glycan.
+# One engage is entry into a productive calnexin cycle. Release and glucosidase
+# II trimming are one net step; transient rebinding of an untrimmed glycan is unresolved.
+# Folding in a bound episode is optional. The native state is terminal for folding.
+# Glycan recognition: Zapun et al. (1997), PMID 9019402.
+# UGGT recognition of nonnative clients: Ritter & Helenius (2000), PMID 10742170.
+model CalnexinCycle
+entities Client = P1, P2
+entities Lectin = CNX
+state Glycan of Client = mono, trimmed
+state Shape of Client = nonnative, native
+dynamic held(Lectin, Client) key(1) key(2)
+
+rule engage(p: Client) when is(Glycan, p, mono) & none held(CNX, _) -> add held(CNX, p)
+rule mature(p: Client) when held(CNX, p) & is(Shape, p, nonnative) -> set(Shape, p, native)
+rule release_trim(p: Client) when held(CNX, p) -> remove held(CNX, p) & set(Glycan, p, trimmed)
+rule reglucosylate(p: Client) when is(Shape, p, nonnative) & is(Glycan, p, trimmed) & none held(_, p) -> set(Glycan, p, mono)
+
+query twice = occurs engage >= 2
+query twice_without_UGGT = twice without reglucosylate
+query repeat_P1 = occurs engage(P1) >= 2
+query repeat_P1_without_UGGT = repeat_P1 without reglucosylate
+query rebound(p: Client) = occurs engage(p) >= 2
+query rebound_without_UGGT = rebound without reglucosylate
+invariant native_not_retagged(p: Client) = not (sequence mature(p) then reglucosylate(p))
+expect reachable twice
+expect reachable twice_without_UGGT
+expect reachable repeat_P1
+expect unreachable repeat_P1_without_UGGT
+expect reachable rebound
+expect unreachable rebound_without_UGGT

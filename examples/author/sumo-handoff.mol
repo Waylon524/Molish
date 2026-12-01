@@ -1,0 +1,36 @@
+# Two SUMO-1 molecules, one already on E1 and one already on Ubc9B.
+# E1 and each Ubc9 contribute a thioester site; RanGAP1Lys is an acceptor
+# for an isopeptide bond. The episode ends at conjugation. Activation,
+# desumoylation and regulation are outside this two-transfer model.
+# RanGAP1 reconstitution: PMID 9920803. E1-to-Ubc9 transfer: PMID 10187858.
+model SumoHandoff
+entities Modifier = SumoA, SumoB
+entities CarrierSite = E1, Ubc9A, Ubc9B, RanGAP1Lys
+static is_e2(CarrierSite)
+fact is_e2(Ubc9A) & is_e2(Ubc9B)
+dynamic covalent(Modifier, CarrierSite) key(1) key(2)
+initial covalent(SumoA, E1) & covalent(SumoB, Ubc9B)
+
+rule handoff(s: Modifier, e: CarrierSite) when covalent(s, E1) & is_e2(e) & none covalent(_, e) -> remove covalent(s, E1) & add covalent(s, e)
+rule conjugate(s: Modifier, e: CarrierSite) when covalent(s, e) & is_e2(e) & none covalent(_, RanGAP1Lys) -> remove covalent(s, e) & add covalent(s, RanGAP1Lys)
+
+query product_A = covalent(SumoA, RanGAP1Lys)
+query product_B = covalent(SumoB, RanGAP1Lys)
+query blocked_A = product_A without handoff
+query A_via_Ubc9A = sequence handoff(SumoA, Ubc9A) then conjugate(SumoA, Ubc9A)
+query B_after_any_handoff = sequence handoff then conjugate & covalent(SumoB, RanGAP1Lys)
+query B_via_Ubc9A = sequence handoff(SumoB, Ubc9A) then conjugate(SumoB, Ubc9A)
+query B_via_Ubc9B = sequence handoff(SumoB, Ubc9B) then conjugate(SumoB, Ubc9B)
+query paired(s: Modifier, e: CarrierSite) = is_e2(e) & sequence handoff(s, e) then conjugate(s, e)
+query paired_without_A = paired without conjugate(SumoA, Ubc9A), conjugate(SumoA, Ubc9B)
+query B_after_other_handoff = B_after_any_handoff without conjugate(SumoA, Ubc9A), conjugate(SumoA, Ubc9B)
+invariant no_lost_modifier(s: Modifier) = not (none covalent(s, _))
+expect reachable product_A
+expect unreachable blocked_A
+expect reachable A_via_Ubc9A
+expect reachable B_after_any_handoff
+expect unreachable B_via_Ubc9A
+expect unreachable B_via_Ubc9B
+expect reachable paired
+expect unreachable paired_without_A
+expect reachable B_after_other_handoff

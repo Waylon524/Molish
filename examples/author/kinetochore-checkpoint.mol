@@ -1,0 +1,20 @@
+# Two representative kinetochores before anaphase. "attached" means an
+# attachment that satisfies this checkpoint. The trace ends at anaphase onset.
+# The inhibitory signal and its clearance are implicit (Rieder et al., PMID 7642709).
+model KinetochoreCheckpoint
+entities Kinetochore = K1, K2
+entities CellCycle = Cell
+state Attachment of Kinetochore = unattached, attached
+state Phase of Cell = pre_anaphase, anaphase
+
+rule attach(k: Kinetochore) when is(Phase, pre_anaphase) & is(Attachment, k, unattached) -> set(Attachment, k, attached)
+rule detach(k: Kinetochore) when is(Phase, pre_anaphase) & is(Attachment, k, attached) -> set(Attachment, k, unattached)
+rule begin_anaphase when is(Phase, pre_anaphase) & all is(Attachment, Kinetochore, attached) -> set(Phase, anaphase)
+
+query onset = is(Phase, anaphase)
+query without_K1 = onset without attach(K1)
+query without_K2 = onset without attach(K2)
+expect reachable onset
+expect unreachable without_K1
+expect unreachable without_K2
+invariant attached_at_onset(k: Kinetochore) = not (is(Phase, anaphase) & is(Attachment, k, unattached))

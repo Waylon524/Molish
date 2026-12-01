@@ -71,8 +71,10 @@ class RuleBindings:
             yield rank, binding
 
 
-def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compact=False):
+def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compact=False, case_initial=None,
+            all_initials=False, local_case=None, required_initials=0):
     used = [0, 0, 0, 0]
+    usage_at_start = []
     cases = []
     plans = None
     goal_plan = None
@@ -103,6 +105,14 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compac
     def done(stop):
         if stats is not None:
             stats.update(checks=used[2], states=used[1], ruleBindingsTested=tested, targetBindingsTested=goals_tested)
+            if all_initials or required_initials:
+                stats["coverageStop"] = stop
+            if all_initials:
+                snapshots = usage_at_start + [used] * (len(engine.start) + 1 - len(usage_at_start))
+                stats["initialUsage"] = [
+                    {"states": b[1] - a[1], "checks": b[2] - a[2], "caseBytes": b[3] - a[3]}
+                    for a, b in zip(snapshots, snapshots[1:])
+                ]
         covered = len(cases) == len(engine.start)
         kinds = {int(case[1] != 0) for case in cases}
         if (quantifier == 0 and 0 in kinds) or (quantifier == 1 and covered and kinds == {0}):
@@ -111,7 +121,10 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compac
             verdict = 1
         else:
             verdict = 2
-        return [verdict, int(covered), stop, cases]
+        # A partial decisive result keeps its existing wire representation. The
+        # optional coverage report records the later stop while seeking more cases.
+        wire_stop = 1 if not covered and quantifier in kinds else stop
+        return [verdict, int(covered), wire_stop, cases]
 
     def match(state):
         nonlocal goals_tested, goal_plan
@@ -210,19 +223,37 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compac
             case = [start, 0, [path[::-1], binding]]
         return case, 0
 
+    decisive = False
     for start in engine.start:
+        if all_initials and stats is not None:
+            usage_at_start.append(used.copy())
         if not spend(0):
             return done(2)
-        if not spend(1):
-            return done(3)
-        case, stop = search(start)
+        case = None
+        if local_case is not None:
+            remaining = [limit - charged for limit, charged in zip(limits, used)]
+            candidate, cost = local_case(start, remaining)
+            used[1] += cost["states"]
+            used[2] += cost["checks"]
+            tested += cost["ruleBindingsTested"]
+            goals_tested += cost["targetBindingsTested"]
+            if candidate is not None:
+                kind, proof = candidate
+                case = [start, kind, proof]
+        if case is None:
+            if not spend(1):
+                return done(3)
+            case, stop = search(start)
         if case is None:
             return done(stop)
+        if case_initial is not None:
+            case[0] = case_initial(start)
         if not spend(3, len(cbor(case))):
             return done(5)
         cases.append(case)
         if len(cases) == len(engine.start):
             return done(0)
-        if int(case[1] != 0) == quantifier:
+        decisive |= int(case[1] != 0) == quantifier
+        if not all_initials and decisive and len(cases) >= required_initials:
             return done(1)
     raise ValueError("empty initial set")

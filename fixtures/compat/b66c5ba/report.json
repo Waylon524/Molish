@@ -1,0 +1,243 @@
+{
+  "model": "ReceptorLigand",
+  "modelDigest": "abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c",
+  "modelCbor": "85664d6f6c6973680004008558d585664d6f6c697368000300898884830100625231830200625232830300624c31830400624c328080818501006e5265636570746f724c6967616e647824617574686f722d6465636c61726564206d656368616e69736d20617373756d7074696f6e80818601808080810180008081008282038201028204820304838402810301808403820304008084048104018080808083820382010382038201048203820204820181838081820481038081860101820304838302038282010082010183020481820101830302818201008183010281820100808080818701036d4d6f6c69736820617574686f726e5265636570746f724c6967616e64613278e8646174613a6170706c69636174696f6e2f766e642e6d6f6c6973682e73796d626f6c732b63626f723b6261736536342c68674b4367774e6f556d566a5a58423062334a6d5a573530615852356777526d54476c6e5957356b5a6d567564476c30655943436847684259335270646d6c3065514f435a334a6c63335270626d646d59574e3061585a6c67514b456245463259576c7359574a7062476c30655153435a6d46696332567564476477636d567a5a573530675153426732686859335270646d46305a594a68636d46736759454267594d44616e4a6c5932396e626d6c365a584f434177513d82015820dda94a3ff44b89c279bc76aa9a0c86aa83e99fa0ec647cdb34e4671e03954f2b818501010182010100",
+  "symbolsDigest": "dda94a3ff44b89c279bc76aa9a0c86aa83e99fa0ec647cdb34e4671e03954f2b",
+  "entities": {
+    "R1": "entity",
+    "R2": "entity",
+    "L1": "entity",
+    "L2": "entity"
+  },
+  "slots": {
+    "Activity(R1)": "R1",
+    "Activity(R2)": "R2",
+    "Availability(L1)": "L1",
+    "Availability(L2)": "L2"
+  },
+  "diagnostics": [],
+  "rules": {
+    "activate": null
+  },
+  "queries": {
+    "shared_ligand": {
+      "verdict": "YES",
+      "stop": "complete",
+      "stats": {
+        "checks": 2,
+        "states": 1,
+        "ruleBindingsTested": 0,
+        "targetBindingsTested": 1
+      },
+      "disabled": [],
+      "events": [],
+      "frames": [
+        {
+          "contacts": {},
+          "states": {
+            "Activity(R1)": "resting",
+            "Activity(R2)": "resting",
+            "Availability(L1)": "present",
+            "Availability(L2)": "absent"
+          }
+        }
+      ],
+      "queryCbor": "85664d6f6c697368000401825820abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c585785664d6f6c6973680003018558206e20894a94d54ebb2d8a419eb937e787f2000122174e04484a74a456ab2b8e64008281048283020382820001820100830203828200028201008084011904001a000186a01a00010000",
+      "resultCbor": "85664d6f6c697368000402835820abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c58203e88be5a2941ef039a8eef25e20c51a99178ec1b2c01bd5f8342142b2fe9285f586285664d6f6c6973680003028658206e20894a94d54ebb2d8a419eb937e787f2000122174e04484a74a456ab2b8e645820533eab209848b4eac0f82475115063ecd0ee9185d78ad38d533bb21c378467fc000100818383808182048103800082808104",
+      "targetBinding": {
+        "l": "L2"
+      }
+    },
+    "unlisted_pair": {
+      "verdict": "NO",
+      "stop": "complete",
+      "stats": {
+        "checks": 1,
+        "states": 1,
+        "ruleBindingsTested": 0,
+        "targetBindingsTested": 0
+      },
+      "disabled": [],
+      "events": [],
+      "frames": [
+        {
+          "contacts": {},
+          "states": {
+            "Activity(R1)": "resting",
+            "Activity(R2)": "resting",
+            "Availability(L1)": "present",
+            "Availability(L2)": "absent"
+          }
+        }
+      ],
+      "queryCbor": "85664d6f6c697368000401825820abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c584c85664d6f6c6973680003018558206e20894a94d54ebb2d8a419eb937e787f2000122174e04484a74a456ab2b8e6400828081830203828200028200038084011904001a000186a01a00010000",
+      "resultCbor": "85664d6f6c697368000502835820abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c58205696ff698895c698f7ab833cb518dca3e6870bcf51ba1728c7a99a4133c394ce585f85664d6f6c6973680005028658206e20894a94d54ebb2d8a419eb937e787f2000122174e04484a74a456ab2b8e645820fedd1104f083b5d132297ed28722029652ac53646a6445181f95c549ac6831a9010100818383808182048103800200",
+      "unwrittenCondition": {
+        "index": 0,
+        "condition": "recognizes(R2, L1)"
+      }
+    },
+    "r1_active": {
+      "verdict": "YES",
+      "stop": "complete",
+      "stats": {
+        "checks": 3,
+        "states": 2,
+        "ruleBindingsTested": 1,
+        "targetBindingsTested": 1
+      },
+      "disabled": [],
+      "events": [
+        {
+          "rule": "activate",
+          "binding": [
+            "R1",
+            "L1"
+          ],
+          "delta": [
+            [
+              1,
+              2,
+              [
+                1
+              ]
+            ]
+          ]
+        }
+      ],
+      "frames": [
+        {
+          "contacts": {},
+          "states": {
+            "Activity(R1)": "resting",
+            "Activity(R2)": "resting",
+            "Availability(L1)": "present",
+            "Availability(L2)": "absent"
+          }
+        },
+        {
+          "contacts": {},
+          "states": {
+            "Activity(R1)": "active",
+            "Activity(R2)": "resting",
+            "Availability(L1)": "present",
+            "Availability(L2)": "absent"
+          }
+        }
+      ],
+      "queryCbor": "85664d6f6c697368000401825820abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c584985664d6f6c6973680003018558206e20894a94d54ebb2d8a419eb937e787f2000122174e04484a74a456ab2b8e6400828081830202818200018084011904001a000186a01a00010000",
+      "resultCbor": "85664d6f6c697368000402835820abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c5820de714a21a075bd8d7a95cbd8ce923fa23e6acd21cda2aaf9f5403b6a75affdce586c85664d6f6c6973680003028658206e20894a94d54ebb2d8a419eb937e787f2000122174e04484a74a456ab2b8e6458204f96d969a46726c11b4a119066a5b30f7ba916e5d8ef57385111dceac092b3ca00010081838380818204810380008281830182010381830102810180"
+    },
+    "r2_active": {
+      "verdict": "NO",
+      "stop": "complete",
+      "stats": {
+        "checks": 10,
+        "states": 2,
+        "ruleBindingsTested": 4,
+        "targetBindingsTested": 0
+      },
+      "disabled": [],
+      "events": [],
+      "frames": [
+        {
+          "contacts": {},
+          "states": {
+            "Activity(R1)": "resting",
+            "Activity(R2)": "resting",
+            "Availability(L1)": "present",
+            "Availability(L2)": "absent"
+          }
+        }
+      ],
+      "queryCbor": "85664d6f6c697368000401825820abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c584985664d6f6c6973680003018558206e20894a94d54ebb2d8a419eb937e787f2000122174e04484a74a456ab2b8e6400828081830202818200028084011904001a000186a01a00010000",
+      "resultCbor": "85664d6f6c697368000402835820abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c5820698d05a8a3f6a28b74019d4ebca2ef823ac7199b5c62b2eacc58295ba7e8405a587385664d6f6c6973680003028658206e20894a94d54ebb2d8a419eb937e787f2000122174e04484a74a456ab2b8e645820c984fb96bbe8d6db70d404c081c28a7f3b35a8430e4937bb07e2dfa81fd0c8b40101008183838081820481038001828380828202810182048103808380818204810380",
+      "closureSize": 2
+    },
+    "block_pair": {
+      "verdict": "NO",
+      "stop": "complete",
+      "stats": {
+        "checks": 5,
+        "states": 1,
+        "ruleBindingsTested": 2,
+        "targetBindingsTested": 0
+      },
+      "disabled": [
+        "activate(R1, L1)"
+      ],
+      "events": [],
+      "frames": [
+        {
+          "contacts": {},
+          "states": {
+            "Activity(R1)": "resting",
+            "Activity(R2)": "resting",
+            "Availability(L1)": "present",
+            "Availability(L2)": "absent"
+          }
+        }
+      ],
+      "queryCbor": "85664d6f6c697368000401825820abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c584f85664d6f6c6973680003018558206e20894a94d54ebb2d8a419eb937e787f2000122174e04484a74a456ab2b8e6400828081830202818200018183030182010384011904001a000186a01a00010000",
+      "resultCbor": "85664d6f6c697368000402835820abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c582086ba592247e898516a7cd017e5392ffeb17a29da222aaa24677601f9e1b58559586785664d6f6c6973680003028658206e20894a94d54ebb2d8a419eb937e787f2000122174e04484a74a456ab2b8e645820c4272a2dc2e8faa404e37bb0b381cd55b50bf8ed61fb776630baaba3a56cdfd30101008183838081820481038001818380818204810380",
+      "closureSize": 1
+    },
+    "unlisted_present": {
+      "verdict": "YES",
+      "stop": "complete",
+      "stats": {
+        "checks": 3,
+        "states": 1,
+        "ruleBindingsTested": 0,
+        "targetBindingsTested": 2
+      },
+      "disabled": [],
+      "events": [],
+      "frames": [
+        {
+          "contacts": {},
+          "states": {
+            "Activity(R1)": "resting",
+            "Activity(R2)": "resting",
+            "Availability(L1)": "present",
+            "Availability(L2)": "absent"
+          }
+        }
+      ],
+      "queryCbor": "85664d6f6c697368000401825820abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c585585664d6f6c6973680003018558206e20894a94d54ebb2d8a419eb937e787f2000122174e04484a74a456ab2b8e6400828203048283020481820101830303828201008201018084011904001a000186a01a00010000",
+      "resultCbor": "85664d6f6c697368000402835820abd34509165ff8eb92be9bb233797b896e9c7986680c5d5f92f0b709be4e940c582024066e5f3bd3dec210da6e68b56a082af6a74398db92ea7f30ed699c66071c21586385664d6f6c6973680003028658206e20894a94d54ebb2d8a419eb937e787f2000122174e04484a74a456ab2b8e6458200df22aaab24eddda4d05b8ea56adc2de055233eda68ee2bfe54ce22a2d21d5ef00010081838380818204810380008280820203",
+      "targetBinding": {
+        "r": "R2",
+        "l": "L1"
+      }
+    }
+  },
+  "invariants": {},
+  "expectations": {
+    "shared_ligand": {
+      "expected": "reachable",
+      "status": "PASS"
+    },
+    "unlisted_pair": {
+      "expected": "unreachable",
+      "status": "PASS"
+    },
+    "r1_active": {
+      "expected": "reachable",
+      "status": "PASS"
+    },
+    "r2_active": {
+      "expected": "unreachable",
+      "status": "PASS"
+    },
+    "block_pair": {
+      "expected": "unreachable",
+      "status": "PASS"
+    },
+    "unlisted_present": {
+      "expected": "reachable",
+      "status": "PASS"
+    }
+  },
+  "caseId": "11471cb543a4c5ca523bca2a29dbe5d41ce647d77aaa6c1fcffe1de3e63e5784"
+}
