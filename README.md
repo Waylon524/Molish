@@ -52,6 +52,7 @@ query block_pair = is(Activity, R1, active) without activate(R1, L1)
 | 环境改变后，哪些证据仍适用于同一步？ | [用只读初态限定每条断言](examples/author/assembly-context.mol) |
 | 哪个受体或配体当前游离？ | [用 `none` 检查结合关系的两端](examples/author/receptor-occupancy.mol) |
 | 哪些酶、底物和辅因子组合相容？ | [三元静态事实](examples/author/cofactor-compatibility.mol) |
+| 播放器怎样读取模型声明的氢键原子对？ | 对[氢键示例](examples/author/hydrogen-bonds.mol)运行 `check --static-relation hbond -o report.json`，读取 `staticRelations.hbond`。 |
 | 从任一初态或每个初态都能到达目标吗？资源总量是否守恒？ | [带单位的计数与多初态](examples/author/resource-pool.mol) |
 | 二聚或跨区室转运怎样保持总量？ | [单体与二聚体](examples/author/dimerization.mol) · [四区室转运](examples/author/compartment-transfer.mol) · [逐条规则核查守恒等式](author/README.md#线性守恒证明) |
 | 同一起点能否启动两次？剪接的两个反应能否逆序发生？ | [事件次数、先后顺序和可核查的反例](author/README.md#查询事件次数与先后顺序) · [四个机制的完整对照](examples/author/mechanism-trials.md) |
@@ -167,6 +168,7 @@ The first returns `l=L2`. The second blocks the R1–L1 activation event and ret
 | Which evidence applies to the same step under different conditions? | [Claims scoped to a read-only initial context](examples/author/assembly-context.mol) |
 | Which receptor or ligand is currently free? | [Test either end of a binding relation with `none`](examples/author/receptor-occupancy.mol) |
 | Which enzyme, substrate and cofactor combinations are compatible? | [Ternary static facts](examples/author/cofactor-compatibility.mol) |
+| How can a player read the declared hydrogen-bond pairs? | Run `check --static-relation hbond -o report.json` on the [atom-pair example](examples/author/hydrogen-bonds.mol) and read `staticRelations.hbond`. |
 | Is a target reachable from any or from every initial state? Is the total conserved? | [Unit-checked counters and multiple initial states](examples/author/resource-pool.mol) |
 | How do dimerization and transport preserve a weighted total? | [Monomers and dimers](examples/author/dimerization.mol) · [Four compartments](examples/author/compartment-transfer.mol). Run `check --explain` to see each rule’s weighted updates. |
 | Can the same replication origin fire twice? Can the splicing reactions occur in reverse order? | [Event counts, ordering and verified counterexamples (Chinese)](author/README.md#查询事件次数与先后顺序) · [Four worked mechanisms (Chinese)](examples/author/mechanism-trials.md) |

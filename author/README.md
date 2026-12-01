@@ -77,10 +77,26 @@ query shared_ligand(l: Ligand) = recognizes(R1, l) & recognizes(R2, l)
 
 | 示例 | 直接读取事实 | 规则读取事实 | 完整模型包 |
 | --- | --- | --- | ---: |
-| [受体–配体识别](../examples/author/receptor-ligand.mol) | R1 和 R2 均识别 L2 | 仅 L1 在场，故只有 R1 可被激活 | 543 字节 |
-| [复合体–亚基组成](../examples/author/complex-subunit.mol) | C1 和 C2 均含 Shared 亚基 | Alpha 缺失，只能将含 Alpha 的 C1 标为受影响 | 560 字节 |
+| [受体–配体识别](../examples/author/receptor-ligand.mol) | R1 和 R2 均识别 L2 | 仅 L1 在场，故只有 R1 可被激活 | 530 字节 |
+| [复合体–亚基组成](../examples/author/complex-subunit.mol) | C1 和 C2 均含 Shared 亚基 | Alpha 缺失，只能将含 Alpha 的 C1 标为受影响 | 547 字节 |
 
-运行 `python3 engine/molish.py check examples/author/receptor-ligand.mol` 或将文件名换成 `complex-subunit.mol` 即可复核。两个模型分别登记 3 条和 4 条事实，相比保留相同声明和规则的空表，完整包分别增加 15 和 20 字节。事实只存入 MolIR 的静态事实表。带静态关系的模型使用第 2 版作者名称映射，记录关系编号、谓词名和有序类型组编号。
+运行 `python3 engine/molish.py check examples/author/receptor-ligand.mol` 或将文件名换成 `complex-subunit.mol` 即可复核。两个模型分别登记 3 条和 4 条事实，相比保留相同声明和规则的空表，完整包分别增加 15 和 20 字节。模型包在 MolIR 静态事实表中保存事实，在作者名称映射中记录关系编号、谓词名和有序类型组编号。
+
+### 导出带实体名称的静态事实
+
+```sh
+bin/molish check examples/author/hydrogen-bonds.mol --static-relation hbond -o bonds.json
+bin/molish verify bonds.json --source examples/author/hydrogen-bonds.mol --check-options --static-relation hbond
+bin/molish check examples/author/complex-subunit.mol --static-relation has_part -o subunits.json
+```
+
+播放器可直接读取 `bonds.json` 顶层的 `staticRelations.hbond`。这个示例用假设的原子对约定第一项为供体、第二项为受体；显示时可用这两个名称查找场景中的原子。
+
+```json
+{"staticRelations": {"hbond": [["A_Ser42_OG", "B_Asp87_OD1"], ["A_Tyr55_OH", "B_Glu91_OE2"]]}}
+```
+
+每个关系名对应全部已声明事实，每行按关系声明的参数顺序列出实体名，可用于一元、二元和更高元关系。各行按模型中的实体编号排序；已声明的空关系对应 `[]`。重复使用 `--static-relation` 可以选择多张表，每张表在报告顶层只出现一次，所有初态与轨迹共用。只有事实、没有查询的模型也可这样导出。省略该选项时报告中没有 `staticRelations` 字段。随事件改变的关系仍由 `--observe` 逐步读取。
 
 ### 找到满足条件的对象
 

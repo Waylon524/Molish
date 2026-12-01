@@ -9,6 +9,35 @@ from test_author_properties import EXAMPLES, compile_text
 
 
 class StaticRelationTests(unittest.TestCase):
+    def test_named_export_adds_only_the_requested_table(self):
+        fixtures = [
+            ("hydrogen-bonds", "hbond", [["A_Ser42_OG", "B_Asp87_OD1"], ["A_Tyr55_OH", "B_Glu91_OE2"]]),
+            ("complex-subunit", "has_part", [["C1", "Alpha"], ["C1", "Shared"], ["C2", "Beta"], ["C2", "Shared"]]),
+        ]
+        for fixture, relation, rows in fixtures:
+            with self.subTest(fixture=fixture):
+                compiled = compile_text((EXAMPLES / (fixture + ".mol")).read_text())
+                plain = check_queries(*compiled)
+                exported = check_queries(*compiled, static_relations=[relation])
+                self.assertEqual(exported.pop("staticRelations"), {relation: rows})
+                self.assertEqual(exported, plain)
+
+    def test_named_export_without_a_query(self):
+        source = """model Tuples
+entities Member = Z, A
+static triple(Member, Member, Member)
+static empty(Member)
+dynamic mutable(Member)
+fact triple(A, Z, A) & triple(Z, A, A) & triple(A, Z, A)
+"""
+        compiled = compile_text(source)
+        result = check_queries(*compiled, static_relations=["triple", "empty", "triple"])
+        self.assertEqual(result["staticRelations"], {"empty": [], "triple": [["Z", "A", "A"], ["A", "Z", "A"]]})
+        self.assertNotIn("triple", check_queries(*compiled, static_relations=["empty"])["staticRelations"])
+        for name in ("mutable", "missing", "bound"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "declared static relation"):
+                check_queries(*compiled, static_relations=[name])
+
     def test_both_examples_and_one_fact_interventions(self):
         cases = [
             ("receptor-ligand", "shared_ligand", "unlisted_pair", "r1_active", "r2_active",

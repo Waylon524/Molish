@@ -1,0 +1,8 @@
+# Illustrative atom labels and pairs. Each tuple lists the donor first.
+model HydrogenBonds
+entities Atom = A_Ser42_OG, A_Tyr55_OH, B_Asp87_OD1, B_Glu91_OE2
+static hbond(Atom, Atom)
+fact hbond(A_Ser42_OG, B_Asp87_OD1) & hbond(A_Tyr55_OH, B_Glu91_OE2)
+
+query first_contact = hbond(A_Ser42_OG, B_Asp87_OD1)
+expect reachable first_contact

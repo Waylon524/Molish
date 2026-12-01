@@ -85,10 +85,10 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
                   analysis_budget=DEFAULT_ANALYSIS_BUDGET, block_max_size=None, compare_when=None,
                   readouts=None, withdrawals=(), thresholds=(), align_cycles=(), cycle_bindings=(),
                   cycle_anchor=None, cycle_length=None, minimal_supports=(), stories=(), observables=(),
-                  entity_refs=None, eventual=()):
+                  entity_refs=None, eventual=(), static_relations=()):
     if not 1 <= max_checks < 2**32:
         raise ValueError("max-checks must be a positive 32-bit integer")
-    if not (model.queries or model.invariants):
+    if not (model.queries or model.invariants or static_relations):
         raise ValueError("no query or invariant declared")
     if not 1 <= binding_budget < 2**32:
         raise ValueError("binding-budget must be a positive 32-bit integer")
@@ -165,6 +165,13 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
     if symbols != model.symbols():
         raise ValueError("model and author name map disagree")
     labels = {i: name for name, (i, _) in model.entities.items()}
+    selected_facts = {}
+    for name in sorted(set(static_relations)):
+        if name not in model.relations or name in model.dynamic_keys:
+            raise ValueError(f"--static-relation expects a declared static relation, got {name}")
+        relation_id, _ = model.relations[name]
+        selected_facts[name] = [[labels[i] for i in row]
+                                for row in sorted(engine.static_by_relation.get(relation_id, ()))]
     initials = {dg(cbor(start)): start for start in engine.start}
     scopes = []
     required_through = {name: len(initials) for name in witness_targets | trace_targets if len(initials) > 1}
@@ -408,6 +415,8 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
             "diagnostics": model.diagnostics,
             "rules": {name: origin for name, (_, origin) in model.rules.items()}, "queries": outputs,
             "invariants": invariants, "expectations": expectations}
+    if selected_facts:
+        report["staticRelations"] = selected_facts
     if len(initials) == 1:
         report["caseId"] = next(iter(initials)).hex()
     if len(initials) > 1 or all_initials:
@@ -667,6 +676,8 @@ def add_check_options(check):
     check.add_argument("--block-max-size", type=int, help="largest candidate subset to consider for --minimal-blocks")
     check.add_argument("--contacts", dest="contact_views", metavar="QUERY", action="append", default=[],
                        help="add a certified contact projection for this query (repeatable)")
+    check.add_argument("--static-relation", dest="static_relations", metavar="NAME", action="append", default=[],
+                       help="export all named tuples of a declared static relation once per report (repeatable)")
     check.add_argument("--observe", dest="observations", metavar="NAME", nargs="+", action="append", default=[],
                        help="show changes to selected facts in a verified witness: TARGET FACT [FACT ...] (repeatable)")
     check.add_argument("--compare", dest="comparisons", metavar=("BASE", "INTERVENTION"), nargs=2,
@@ -762,6 +773,8 @@ def main():
                 print(f"warning: {message}", file=sys.stderr)
             if args.output:
                 args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+            elif "staticRelations" in report:
+                print(json.dumps({"staticRelations": report["staticRelations"]}))
             show_initials = "initialCases" in report and (args.all_initials or args.reachable_bindings or "scopedExpectations" in report)
             numbers = print_initial_contexts(report["initialCases"]) if show_initials else None
             for name, outcome in report["queries"].items():

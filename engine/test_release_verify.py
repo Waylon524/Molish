@@ -73,6 +73,17 @@ class ReleaseVerification(unittest.TestCase):
         self.report.write_text('{"tasks":[],"tasks":[]}')
         self.assertIn("duplicate", self.cli(*verify, code=2))
 
+    def test_verify_reproduces_named_static_pairs(self):
+        source = GATE.with_name("hydrogen-bonds.mol")
+        option = ["--static-relation", "hbond"]
+        self.cli("check", source, *option, "-o", self.report, code=0)
+        verify = ["verify", self.report, "--source", source, "--check-options", *option]
+        self.cli(*verify, code=0)
+        doc = json.loads(self.report.read_bytes())
+        doc["staticRelations"]["hbond"][0].reverse()
+        self.report.write_text(json.dumps(doc))
+        self.assertIn("report differs", self.cli(*verify, code=2))
+
     def test_raw_proofs_replay_without_solve_and_reject_forged_aggregate(self):
         model, package, engine = compile_file(self.model)
         report = check_queries(model, package, engine, eventual=["transported"])
