@@ -1,0 +1,20 @@
+begin model
+begin parameters
+  k 1
+end parameters
+begin molecule types
+  A(b)
+  B(a)
+end molecule types
+begin seed species
+  A(b) 1
+  B(a) 1
+end seed species
+begin observables
+  Molecules Bound A(b!+)
+end observables
+begin reaction rules
+  attach: A(b) + B(a) -> A(b!1).B(a!1) k
+end reaction rules
+end model
+generate_network({overwrite=>1})

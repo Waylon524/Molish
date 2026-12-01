@@ -35,6 +35,7 @@ jobs:
           python engine/verify_core.py
           python engine/verify_format.py
           python -m unittest discover -s engine
+          python -m unittest discover -s adapters/prism
           python engine/export_enzyme.py | cmp - engine/enzyme-trace.json
       - name: Build and check the exact distribution
         shell: bash
@@ -56,3 +57,4 @@ jobs:
           identity='from molish_version import BUILD_ID; print(BUILD_ID)'
           diff <(cd "$GITHUB_WORKSPACE/engine" && python -c "$identity") <(cd engine && python -c "$identity")
           python tools/check_distribution.py
+          python "$GITHUB_WORKSPACE/benchmarks/v1.1/check.py" --cli "$PWD/bin/molish"

@@ -3,7 +3,8 @@
 from finite import cbor
 
 
-def find_chain(index, start, targets, checks_left, bytes_left):
+def blocked_roots(index, start, targets, checks_left):
+    """Yield each provable root with its ordered prerequisites (possibly empty)."""
     # Bound optional discovery separately. If it yields no usable certificate, ordinary
     # search still has its original budget. Only distinct certified facts are charged.
     attempts = min(1024, checks_left)
@@ -35,11 +36,16 @@ def find_chain(index, start, targets, checks_left, bytes_left):
         if attempts <= 0:
             break
         proved.clear()
-        if visit(root) and len(proved) > 1:
-            del proved[root]  # The query already contains the last condition.
-            proof = [position, *proved]
-            if len(cbor([start, 3, proof])) <= bytes_left:
-                return proof
+        if visit(root):
+            del proved[root]  # Callers reconstruct the root from the query.
+            yield position, list(proved)
+
+
+def find_chain(index, start, targets, checks_left, bytes_left):
+    for position, lemmas in blocked_roots(index, start, targets, checks_left):
+        proof = [position, *lemmas]
+        if lemmas and len(cbor([start, 3, proof])) <= bytes_left:
+            return proof
     return None
 
 
@@ -50,8 +56,12 @@ def check_chain(index, start, guards, proof):
     position, *lemmas = proof
     if type(position) is not int or not 0 <= position < len(guards):
         raise ValueError("CHAIN_TARGET")
+    return position, check_blocked(index, start, guards[position], lemmas)
+
+
+def check_blocked(index, start, root, lemmas):
     known, used, steps = {}, set(), []
-    for guard in [*lemmas, guards[position]]:
+    for guard in [*lemmas, root]:
         atom = index.atom(guard, {})
         if atom is None or atom in known or index.engine.guards(start, [atom], ()):
             raise ValueError("CHAIN_CONDITION")
@@ -67,4 +77,4 @@ def check_chain(index, start, guards, proof):
         steps.append((atom, reasons, entry_banned))
     if used != set(range(len(lemmas))):
         raise ValueError("CHAIN_UNUSED_CONDITION")
-    return position, steps
+    return steps

@@ -1,6 +1,8 @@
 from hashlib import sha256
 from math import gcd
+from capacity_bound import capacity_checks, check_capacity_bound
 from conservation import counter_disequality, preserving_rules
+from count_bound import check_count_bound
 from finite import Engine, cbor, make_state
 from key_conflict import check_key_conflict
 from member_count import OP as COUNT_MEMBERS, has_member_count, validate_member_count
@@ -160,7 +162,7 @@ def result_case(m, q, r, wanted):
     model_id, query_id, verdict, _, _, cases = parse(r, 2)
     if model_id != dg(m) or query_id != dg(q):
         raise ValueError("RESULT_BINDING")
-    if any(not isinstance(case, list) or len(case) != 3 or case[1] not in range(6) for case in cases):
+    if any(not isinstance(case, list) or len(case) != 3 or case[1] not in (0, 1, 2, 3, 4, 5, 7, 8) for case in cases):
         raise ValueError("RESULT_CASE_KIND")
     matches = [case for case in cases if dg(cbor(case[0])) == wanted]
     if len(matches) != 1:
@@ -297,6 +299,36 @@ def verify_conservation(model, query, result, case_id):
     if rules is None:
         raise ValueError("CONSERVATION_RULE")
     return index, rules
+
+def verify_count_bound(model, query, result, case_id):
+    question, _, (initial, kind, proof) = result_case(model, query, result, case_id)
+    if kind != 7:
+        raise ValueError("NO_COUNT_BOUND")
+    initials, states, checks, case_bytes = question[4]
+    if min(initials, states, checks) < 1 or len(cbor([initial, kind, proof])) > case_bytes:
+        raise ValueError("COUNT_BOUND_BUDGET")
+    engine = Engine(parse(model, 0)[0])
+    start = make_state(initial)
+    if start not in engine.start:
+        raise ValueError("INITIAL")
+    index = WriterIndex(engine, question[3], signed=True)
+    return check_count_bound(index, start, question[2][1], proof, checks)
+
+def verify_capacity_bound(model, query, result, case_id):
+    question, _, (initial, kind, proof) = result_case(model, query, result, case_id)
+    if kind != 8:
+        raise ValueError("NO_CAPACITY_BOUND")
+    engine = Engine(parse(model, 0)[0])
+    initials, states, checks, case_bytes = question[4]
+    if (min(initials, states) < 1 or checks < capacity_checks(engine, proof)
+            or len(cbor([initial, kind, proof])) > case_bytes):
+        raise ValueError("CAPACITY_BOUND_BUDGET")
+    start = make_state(initial)
+    if start not in engine.start:
+        raise ValueError("INITIAL")
+    if question[3]:
+        writer_restrictions(engine, question[3])
+    return check_capacity_bound(engine, start, question[2][1], proof)
 
 def applicable_claim_ids(core, claims, initial):
     slot_indices = {slot[0]: i for i, slot in enumerate(core[0][2])}

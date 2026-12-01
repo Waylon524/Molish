@@ -1,0 +1,10 @@
+{
+  "query": "A_wins",
+  "timeSeconds": 1,
+  "rateUnit": "s^-1",
+  "rateScope": "perEnabledBinding",
+  "rates": {
+    "bind_A": {"value": 1, "source": "Assumed constant hazard for free A at the vacant site."},
+    "bind_B": {"value": 2, "source": "Assumed constant hazard for free B at the vacant site."}
+  }
+}

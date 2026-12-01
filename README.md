@@ -4,7 +4,7 @@
 >
 > **A declarative language for molecular and cellular mechanisms.** Describe a mechanism as rules, check how an intervention changes what can happen, and replay a verified sequence of events.
 
-[![Molish v1.0](https://img.shields.io/badge/Molish-v1.0-34785a)](https://github.com/Waylon524/Molish/releases/tag/v1.0)
+[![Molish v1.1](https://img.shields.io/badge/Molish-v1.1-34785a)](https://github.com/Waylon524/Molish/releases/tag/v1.1)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776ab)](#quick-start)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE)
 
@@ -14,25 +14,25 @@
 
 ## 中文
 
-[快速开始](#快速开始) · [核心特性](#核心特性) · [仓库结构](#仓库结构) · [验证与贡献](#验证与贡献)
+[快速开始](#快速开始) · [基准成绩](#基准成绩) · [核心特性](#核心特性) · [仓库结构](#仓库结构) · [验证与贡献](#验证与贡献)
 
 ### 快速开始
 
 用 `.mol` 描述模型中的实体、事实、规则和要检验的问题。编译器生成 MolIR，求解器搜索可达状态，验证器复核见证或不可达证明。运行以下命令需要 Python 3.9 或更高版本，只使用标准库。
 
 ```sh
-curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.0/molish-1.0.0.tar.gz
-curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.0/molish-1.0.0.tar.gz.sha256
-shasum -a 256 -c molish-1.0.0.tar.gz.sha256
-tar -xzf molish-1.0.0.tar.gz
-cd molish-1.0.0
+curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.1/molish-1.1.0.tar.gz
+curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.1/molish-1.1.0.tar.gz.sha256
+shasum -a 256 -c molish-1.1.0.tar.gz.sha256
+tar -xzf molish-1.1.0.tar.gz
+cd molish-1.1.0
 bin/molish --version
 bin/molish check examples/author/receptor-ligand.mol
 ```
 
-解压后可将 `bin` 加入 PATH。在 Windows 上可用 `python bin/molish`。v1.0 固定了作者工具与标准库的版本，模型与证明均使用 v1.0 格式。[v1.0 发布与升级说明](docs/releases/v1.0.md)
+解压后可将 `bin` 加入 PATH。在 Windows 上可用 `python bin/molish`。此包包含 v1.1 编译器、核查器和标准库。模型与查询沿用 v1.0 二进制封包。新增的计数和容量证明须用 v1.1 核查器读取。[v1.1 发布说明](docs/releases/v1.1.md)
 
-命令行下载包附带快速入门、五任务研究和基准测量的输入。要运行本页的其他示例或动画，请使用[完整源码](https://github.com/Waylon524/Molish/tree/v1.0)。
+命令行下载包附带快速入门、五任务研究和基准测量的输入。要运行本页的其他示例或动画，请使用[完整源码](https://github.com/Waylon524/Molish/tree/v1.1)。
 
 在这个模型中，R1 和 R2 都能识别 L2，初态只有 L1 在场。下面两个查询来自示例文件。
 
@@ -95,6 +95,25 @@ cp engine/enzyme.json my-enzyme.json
 python3 engine/export_enzyme.py --source my-enzyme.json my-trace.json
 ```
 
+### 基准成绩
+
+在第 5、6 轮中，Molish v1.1 在默认预算内给出了全部 78 道可达性题的答案。47 条肯定见证均达到参考最短步数，31 份不可达证明均可离线核查。下表只统计双方实际完成的同题。
+
+| 可达性问题 | Molish v1.0 | Molish v1.1 | BNGL / BioNetGen 2.9.3 + 分析脚本 |
+| --- | ---: | ---: | ---: |
+| 多个受体争用有限配体 | 15/16 | 16/16 | 16/16 |
+| 只有指定受体与配体能够结合 | 19/30 | 30/30 | 30/30 |
+| **正确判定 / 同题数** | **34/46** | **46/46** | **46/46** |
+
+两边逐题一致，23 个可达、23 个不可达。v1.0 的其余 12 题返回 `UNKNOWN`。Molish 直接给出见证或证明。BioNetGen 生成具名反应网络，脚本通过状态遍历或相容配对分析求出答案。另外 32 道分子加工题仅计入 Molish 总成绩。例如，四种配体中的两种只能结合 R1 时，v1.1 用 104 字节证明最多只能同时形成三对。加入 R2–L4 后，同一查询得到四步结合见证。[逐题成绩与复跑命令](benchmarks/v1.1/) · [32 受体模型](benchmarks/v1.1/models/bottleneck-32.mol) · [增加一条相容关系后的模型](benchmarks/v1.1/models/bridge-32.mol)
+
+| 一秒内结合的概率 | 解析值 | Molish + PRISM 4.11 | BioNetGen 原生随机模拟（95% 区间） |
+| --- | ---: | ---: | ---: |
+| 有效速率 1/s | 63.2121% | 63.2121% | 64.36%（62.26%–66.40%） |
+| 有效速率 2/s | 86.4665% | 86.4665% | 85.84%（84.26%–87.28%） |
+
+两题都从各一个游离分子开始。Molish 的可选适配器调用 PRISM 数值求解。BioNetGen 每档采样 2,048 条独立轨迹，两个区间均覆盖解析值。在另一个单个位点竞争模型中，Molish + PRISM 算出一秒内 A、B 先占位的概率分别为 31.6738% 和 63.3475%，该题仅与解析值对照。[定量输入和结果](benchmarks/v1.1/#one-second-binding)
+
 ### 核心特性
 
 - **机制建模。** 用有稳定 ID 的实体表示分子、复合体和区室，用类型化关系、状态槽和有界计数器表达结合、转运与调节。可复用的规则模板声明参与者类型、守卫和效果。规则与模块的守卫基于同一前态求值，效果作为一次状态变化提交。
@@ -102,7 +121,9 @@ python3 engine/export_enzyme.py --source my-enzyme.json my-trace.json
 - **版本与来源。** Molish 支持按摘要锁定可复用定义，记录假设、观测和文献等证据，按上下文筛选适用断言，并核查单条轨迹从细粒度模型到粗粒度模型的投影。机器封包采用确定性 CBOR，以 SHA-256 摘要绑定模型、查询和结果。
 - **重放与可视化。** 宿主可以通过实体 ID 和区室名把已核查的轨迹绑定到场景。规范定义了面向 Molstage 等宿主的 3D 重放清单和带证据引用的知识图谱快照。TypeScript 空间运行时按宿主提供的区域约束和随机种子，生成可复现的群体位置与插值轨迹。
 
-Molish v1.0 编译器将 MolIR 直接写入模型包。模型、查询和证书使用同一 v1.0 格式。Python 参考实现面向小型、显式初态模型。物理时间、扩散和反应速率由外部定量模型定义，SBML / BNGL 部分目前只定义适配资格检查。[模型与证书格式](engine/Molish-v1.0-spec.md) · [空间运行时说明](spatial/README.md)
+Molish v1.1 编译器将 MolIR 直接写入模型包。模型、查询和证书使用同一 v1.0 格式。Python 参考实现面向小型、显式初态模型。物理时间、扩散和反应速率由外部定量模型定义，SBML / BNGL 部分目前只定义适配资格检查。[模型与证书格式](engine/Molish-v1.0-spec.md) · [空间运行时说明](spatial/README.md)
+
+对于单一初态的普通状态查询，可选 PRISM 适配器读取独立的具名绑定速率配置，计算在指定秒数内首次达到目标的概率。[PRISM 适配器](adapters/prism/README.md)
 
 ### 仓库结构
 
@@ -131,25 +152,25 @@ python3 engine/export_enzyme.py | cmp - engine/enzyme-trace.json
 
 ## English
 
-[Quick start](#quick-start) · [Core features](#core-features) · [Repository layout](#repository-layout) · [Verification and contributions](#verification-and-contributions)
+[Quick start](#quick-start) · [Benchmark results](#benchmark-results) · [Core features](#core-features) · [Repository layout](#repository-layout) · [Verification and contributions](#verification-and-contributions)
 
 ### Quick start
 
 Write entities, facts, rules and questions in a `.mol` file. The compiler produces MolIR, the solver searches reachable states, and the verifier checks the witness or proof of unreachability. The CLI uses Python 3.9 or later and the standard library.
 
 ```sh
-curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.0/molish-1.0.0.tar.gz
-curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.0/molish-1.0.0.tar.gz.sha256
-shasum -a 256 -c molish-1.0.0.tar.gz.sha256
-tar -xzf molish-1.0.0.tar.gz
-cd molish-1.0.0
+curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.1/molish-1.1.0.tar.gz
+curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.1/molish-1.1.0.tar.gz.sha256
+shasum -a 256 -c molish-1.1.0.tar.gz.sha256
+tar -xzf molish-1.1.0.tar.gz
+cd molish-1.1.0
 bin/molish --version
 bin/molish check examples/author/receptor-ligand.mol
 ```
 
-Add the extracted `bin` directory to PATH if desired. On Windows, run `python bin/molish`. The CLI and bundled author library are versioned together. MolIR and certificates share the v1.0 format. [Release and upgrade notes](docs/releases/v1.0.md)
+Add the extracted `bin` directory to PATH if desired. On Windows, run `python bin/molish`. The v1.1 CLI includes the compiler, verifier and author library. Models and queries retain the v1.0 binary envelope. The new count and capacity proofs require the v1.1 verifier. [Release notes](docs/releases/v1.1.md)
 
-The CLI download includes inputs for the quick start, five-task study and benchmarks. Use the [full source tree](https://github.com/Waylon524/Molish/tree/v1.0) for the other examples and animation demos on this page.
+The CLI download includes inputs for the quick start, five-task study and benchmarks. Use the [full source tree](https://github.com/Waylon524/Molish/tree/v1.1) for the other examples and animation demos on this page.
 
 In this model, both R1 and R2 recognize L2. Only L1 is initially present. Try these two queries from the file.
 
@@ -212,6 +233,25 @@ cp engine/enzyme.json my-enzyme.json
 python3 engine/export_enzyme.py --source my-enzyme.json my-trace.json
 ```
 
+### Benchmark results
+
+Molish v1.1 resolved all 78 reachability queries in rounds 5 and 6 at the default budget. All 47 witnesses matched the reference shortest path lengths, and all 31 proofs of unreachability passed offline verification. The paired scores cover the queries run in both systems.
+
+| Reachability question | Molish v1.0 | Molish v1.1 | BNGL / BioNetGen 2.9.3 + analysis script |
+| --- | ---: | ---: | ---: |
+| Receptors competing for a limited ligand pool | 15/16 | 16/16 | 16/16 |
+| Binding restricted to compatible receptor–ligand pairs | 19/30 | 30/30 | 30/30 |
+| **Correct decisions / paired queries** | **34/46** | **46/46** | **46/46** |
+
+Both methods agreed on 23 reachable and 23 unreachable targets. The remaining 12 v1.0 answers were `UNKNOWN`. Molish returns a witness or a proof. BioNetGen generates a named reaction network, which a script traverses or analyzes for compatible matchings. The other 32 queries concern processing individual molecules and count only toward the Molish total. In the 32-receptor model, two of four ligands compete exclusively for R1. A 104-byte certificate proves that at most three pairs can form at once. Allowing R2–L4 produces a four-step witness for the same target. [Per-query results and reproduction](benchmarks/v1.1/) · [Original model](benchmarks/v1.1/models/bottleneck-32.mol) · [One extra binding pair](benchmarks/v1.1/models/bridge-32.mol)
+
+| Probability of binding within one second | Analytic | Molish + PRISM 4.11 | BioNetGen native stochastic simulation (95% interval) |
+| --- | ---: | ---: | ---: |
+| Effective rate 1/s | 63.2121% | 63.2121% | 64.36% (62.26%–66.40%) |
+| Effective rate 2/s | 86.4665% | 86.4665% | 85.84% (84.26%–87.28%) |
+
+Both models start with one free molecule of each type. The optional Molish adapter invokes PRISM for numerical model checking. BioNetGen sampled 2,048 independent trajectories at each rate. Both intervals include the analytic value. In a separate single-site competition, Molish + PRISM computed a 31.6738% chance of A binding first within one second and 63.3475% for B. This case was checked against its analytic solution. [Quantitative inputs and results](benchmarks/v1.1/#one-second-binding)
+
 ### Core features
 
 - **Mechanism models.** Give molecules, complexes, and compartments stable IDs. Use typed relations, state slots, and bounded counters to describe binding, transport, and regulation. Reusable rule templates declare typed participants, guards, and effects. Rule and module guards evaluate against the same pre-state, and effects apply as one state transition.
@@ -219,7 +259,9 @@ python3 engine/export_enzyme.py --source my-enzyme.json my-trace.json
 - **Versions and provenance.** Molish pins reusable definitions by digest, records evidence such as assumptions and observations, filters claims by context, and checks the projection of a single trace from a fine-grained model to a coarser one. Deterministic CBOR provides the machine format, and SHA-256 digests bind models, queries, and results.
 - **Replay and visualization.** Host applications can bind checked traces to scenes using entity IDs and compartment names. The specification defines 3D replay manifests for hosts such as Molstage, along with knowledge-graph snapshots that reference evidence. The TypeScript spatial runtime uses host-defined region constraints and a seed to reproduce particle positions and interpolate their motion.
 
-The v1.0 compiler embeds MolIR directly in the model. Models, queries and certificates share the v1.0 format. The Python reference implementation targets small models with explicit initial states. Physical time, diffusion, and reaction rates belong to external quantitative models. The SBML and BNGL provisions currently cover eligibility checks for mapping. [Model and certificate formats (Chinese)](engine/Molish-v1.0-spec.md) · [Spatial runtime guide (Chinese)](spatial/README.md)
+The v1.1 compiler embeds MolIR directly in the model. Models, queries and certificates share the v1.0 format. The Python reference implementation targets small models with explicit initial states. Physical time, diffusion, and reaction rates belong to external quantitative models. The SBML and BNGL provisions currently cover eligibility checks for mapping. [Model and certificate formats (Chinese)](engine/Molish-v1.0-spec.md) · [Spatial runtime guide (Chinese)](spatial/README.md)
+
+The optional PRISM adapter takes an ordinary single-initial-state query and a separate rate configuration. It computes the probability of reaching the named goal within a specified number of seconds. [PRISM adapter](adapters/prism/README.md)
 
 ### Repository layout
 

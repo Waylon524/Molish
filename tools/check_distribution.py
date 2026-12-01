@@ -22,8 +22,8 @@ def run(directory, *args, expected=0):
 def main():
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
-        if "1.0.0" not in run(directory, "--version").split():
-            raise ValueError("expected tool version 1.0.0")
+        if "1.1.0" not in run(directory, "--version").split():
+            raise ValueError("expected tool version 1.1.0")
         model = directory / "model.cbor"
         run(directory, "compile", EXAMPLES / "kinesin-32.mol", "-o", model)
         run(directory, "symbols", model)

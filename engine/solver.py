@@ -5,9 +5,13 @@ from heapq import merge
 from itertools import product
 from math import prod
 
+from capacity_bound import capacity_checks, find_capacity_bound
 from conservation import counter_disequality, preserving_rules
-from finite import cbor, match_terms
+from count_bound import count_bound_checks, find_count_bound, required_members
+from count_witness import count_witness
+from finite import cbor, closure_checks_per_state, match_terms
 from key_conflict import key_conflicts
+from member_symmetry import member_state_key
 from proof_chain import find_chain
 from unwritten import WriterIndex, writer_restrictions
 
@@ -71,6 +75,14 @@ class RuleBindings:
             yield rank, binding
 
 
+def prefer_terminal_closure(engine, start, target, forbid, count_case, checks):
+    """When every rule is disabled, keep the smaller equally affordable v1.0 closure."""
+    if engine.rules.keys() - {ban[1] for ban in forbid if ban[0] == 0}:
+        return False
+    return (closure_checks_per_state(engine, target) <= checks
+            and len(cbor([start, 1, [start]])) <= len(cbor(count_case)))
+
+
 def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compact=False, case_initial=None,
             all_initials=False, local_case=None, required_initials=0):
     used = [0, 0, 0, 0]
@@ -85,14 +97,19 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compac
     preserved = {}
     conservation_checks = 1 + len(engine.rules)
     writers = None
+    count_writers = None
+    count_targets = []
     if compact:
         binders, guards = target
+        if case_initial is None:
+            count_targets = [(i, g, n) for i, g in enumerate(guards) if (n := required_members(g)) is not None]
         conflict = next(key_conflicts(engine, binders, enumerate(guards)), None)
         conservation_targets = [(i, guard) for i, guard in enumerate(guards) if counter_disequality(engine, guard)]
         if (conflict is not None or conservation_targets) and forbid:
             writer_restrictions(engine, forbid)
     tested = 0
     goals_tested = 0
+    equivalent_skips = 0
 
     def spend(index, amount=1):
         if used[index] + amount > limits[index]:
@@ -105,6 +122,8 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compac
     def done(stop):
         if stats is not None:
             stats.update(checks=used[2], states=used[1], ruleBindingsTested=tested, targetBindingsTested=goals_tested)
+            if equivalent_skips:
+                stats["equivalentSuccessorsSkipped"] = equivalent_skips
             if all_initials or required_initials:
                 stats["coverageStop"] = stop
             if all_initials:
@@ -141,7 +160,7 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compac
         return spend(2, goal_plan.size - consumed), None
 
     def search(start):
-        nonlocal tested, plans, writers
+        nonlocal tested, plans, writers, count_writers, equivalent_skips
         if conflict is not None:
             case = [start, 4, conflict[0]]
             if len(cbor(case)) <= limits[3] - used[3]:
@@ -178,15 +197,65 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compac
                 if not spend(2, len(proof)):
                     return None, 4
                 return [start, 3, proof], 0
+        if count_targets:
+            if count_writers is None:
+                count_writers = WriterIndex(engine, forbid, signed=True)
+            checks_left, bytes_left = limits[2] - used[2], limits[3] - used[3]
+            proof = find_count_bound(count_writers, start, count_targets, checks_left, bytes_left)
+            case = None
+            if proof is not None:
+                case = [start, 7, proof]
+                checks = count_bound_checks(proof[1])
+            else:
+                proof = find_capacity_bound(engine, start, count_targets, checks_left, bytes_left)
+                if proof is not None:
+                    case = [start, 8, proof]
+                    checks = capacity_checks(engine, proof)
+            if case is not None and not prefer_terminal_closure(engine, start, target, forbid, case, checks):
+                spend(2, checks)
+                return case, 0
         checked, binding = match(start)
         if not checked:
             return None, 4
         parents = {start: None}
         queue = deque([start])
         end = start
+        key = None
+        if binding is None and compact and case_initial is None:
+            key = member_state_key(engine, start, target, forbid, limits[1] - used[1] + 1)
+        orbits = {key(start)} if key else set()
+        deferred = {}
+
+        def admit(successor, edge):
+            nonlocal end, binding
+            if not spend(1):
+                return 3
+            parents[successor] = edge
+            checked, binding = match(successor)
+            if not checked:
+                return 4
+            if binding is None:
+                queue.append(successor)
+            else:
+                end = successor
+            return 0
+
         if binding is None and plans is None:
             plans = [(r, RuleBindings(engine, sorts, guards))
                      for r, (sorts, guards, _) in sorted(engine.rules.items())]
+        if binding is None and count_targets and not target[0] and len(target[1]) == 1:
+            _, guard, minimum = count_targets[0]
+            path, states, attempts = count_witness(engine, start, guard, minimum, forbid, plans,
+                                                  limits[1] - used[1], limits[2] - used[2])
+            spend(1, states)
+            spend(2, attempts)
+            tested += attempts
+            if path is not None:
+                final, events = path
+                _, goal_binding = match(final)
+                case = [start, 0, [events, goal_binding]]
+                if goal_binding is not None and len(cbor(case)) <= limits[3] - used[3]:
+                    return case, 0
         while queue and binding is None:
             state = queue.popleft()
             for rule, plan in plans:
@@ -199,20 +268,39 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compac
                     step = engine.step(state, rule, args, forbid)
                     if step is None or step[0] in parents:
                         continue
-                    if not spend(1):
-                        return None, 3
-                    end, delta = step
-                    parents[end] = (state, [rule, list(args), delta])
-                    checked, binding = match(end)
-                    if not checked:
-                        return None, 4
+                    successor, delta = step
+                    if key is not None:
+                        orbit = key(successor)
+                        if orbit in orbits:
+                            equivalent_skips += 1
+                            # One more distinct state than the remaining budget
+                            # suffices to establish overflow if fallback is needed.
+                            if len(deferred) <= limits[1] - used[1] and successor not in deferred:
+                                deferred[successor] = (state, [rule, list(args), delta])
+                            continue
+                        orbits.add(orbit)
+                    stop = admit(successor, (state, [rule, list(args), delta]))
+                    if stop:
+                        return None, stop
                     if binding is not None:
                         break
-                    queue.append(end)
                 if binding is not None:
                     break
                 if not spend(2, plan.size - consumed):
                     return None, 4
+            if not queue and binding is None and deferred:
+                # These concrete edges were checked while expanding the
+                # representatives. Admit their endpoints without recharging
+                # the transitions. Further expansion uses concrete states.
+                key = None
+                orbits.clear()
+                for successor, edge in deferred.items():
+                    stop = admit(successor, edge)
+                    if stop:
+                        return None, stop
+                    if binding is not None:
+                        break
+                deferred.clear()
         if binding is None:
             case = [start, 1, sorted(parents)]
         else:

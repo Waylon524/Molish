@@ -1,6 +1,6 @@
 # Offline verification
 
-Molish 1.0 publishes the tool version, engine build identifier and report format in the top-level `provenance` of CLI JSON output. Check reports record SHA-256 for every source or sidecar actually read. Study reports record the manifest digest, per-task input digests, options, budgets and assertions. Keep the input files, the report and the producing release. The example below runs from the release directory with the installed `molish` command.
+Molish publishes the tool version, engine build identifier and report format in the top-level `provenance` of CLI JSON output. Check reports record SHA-256 for every source or sidecar actually read. Study reports record the manifest digest, per-task input digests, options, budgets and assertions. Keep the input files, the report and the producing release. The example below runs from the release directory with the installed `molish` command.
 
 ```sh
 molish study examples/author/mechanism-checks.study.json -o study.json
@@ -10,7 +10,7 @@ molish check examples/author/channel-gating.mol --must-reach transported -o gate
 molish verify gate.json --source examples/author/channel-gating.mol --check-options --must-reach transported
 ```
 
-**Reproducing JSON.** Supply the original trusted manifest or source. For a single check, supply any original `--readouts` and `--entity-refs` paths and put all original nondefault check options after `--check-options`. Verification recomputes the report, including ordinary certificate checks, and compares every JSON value. Whitespace and object key order are immaterial. It rejects mismatched tool/build identity or changed inputs, including a source comment. Keep the exact producing package for byte-reproducible JSON across upgrades. Reports must include v1.0 provenance.
+**Reproducing JSON.** Supply the original trusted manifest or source. For a single check, supply any original `--readouts` and `--entity-refs` paths and put all original nondefault check options after `--check-options`. Verification recomputes the report, including ordinary certificate checks, and compares every JSON value. Whitespace and object key order are immaterial. It rejects mismatched tool/build identity or changed inputs, including a source comment. Keep the exact producing package for byte-reproducible JSON across upgrades. The v1.1 CLI records tool version `1.1.0` and report format `1`. Use the producing build for full-report verification. The v1.1 verifier also checks count-bound and capacity-bound binary certificates (case kinds 7 and 8).
 
 **Checking submitted binary proofs.** Supply the trusted model and exact question bytes, not only a model digest. Extract the hexadecimal `modelCbor`, `queryCbor` and `resultCbor` fields to three binary files. For example:
 

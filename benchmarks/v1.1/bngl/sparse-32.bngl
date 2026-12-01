@@ -1,0 +1,56 @@
+begin model
+begin parameters
+  k 1
+end parameters
+begin molecule types
+  R(b,id~R1~R2~R3~R4~R5~R6~R7~R8~R9~R10~R11~R12~R13~R14~R15~R16~R17~R18~R19~R20~R21~R22~R23~R24~R25~R26~R27~R28~R29~R30~R31~R32)
+  L(b,id~L1~L2~L3~L4)
+end molecule types
+begin seed species
+  R(b,id~R1) 1
+  R(b,id~R2) 1
+  R(b,id~R3) 1
+  R(b,id~R4) 1
+  R(b,id~R5) 1
+  R(b,id~R6) 1
+  R(b,id~R7) 1
+  R(b,id~R8) 1
+  R(b,id~R9) 1
+  R(b,id~R10) 1
+  R(b,id~R11) 1
+  R(b,id~R12) 1
+  R(b,id~R13) 1
+  R(b,id~R14) 1
+  R(b,id~R15) 1
+  R(b,id~R16) 1
+  R(b,id~R17) 1
+  R(b,id~R18) 1
+  R(b,id~R19) 1
+  R(b,id~R20) 1
+  R(b,id~R21) 1
+  R(b,id~R22) 1
+  R(b,id~R23) 1
+  R(b,id~R24) 1
+  R(b,id~R25) 1
+  R(b,id~R26) 1
+  R(b,id~R27) 1
+  R(b,id~R28) 1
+  R(b,id~R29) 1
+  R(b,id~R30) 1
+  R(b,id~R31) 1
+  R(b,id~R32) 1
+  L(b,id~L1) 1
+  L(b,id~L2) 1
+  L(b,id~L3) 1
+  L(b,id~L4) 1
+end seed species
+begin observables
+  Molecules Occupied R(b!+)
+end observables
+begin reaction rules
+  attach0: R(b) + L(b,id~L1) -> R(b!1).L(b!1,id~L1) k
+  attach1: R(b) + L(b,id~L2) -> R(b!1).L(b!1,id~L2) k
+  detach: R(b!1).L(b!1) -> R(b) + L(b) k
+end reaction rules
+end model
+generate_network({overwrite=>1})

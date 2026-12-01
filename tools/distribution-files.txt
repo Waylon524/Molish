@@ -2,7 +2,7 @@ LICENSE
 author/lib/occupancy.mol
 author/verification.md
 bin/molish
-docs/releases/v1.0.md -> README.md
+docs/releases/v1.1.md -> README.md
 engine/Molish-v1.0-spec.md
 engine/author.py
 engine/author_closure.py
@@ -28,13 +28,18 @@ engine/author_threshold.py
 engine/author_verify.py
 engine/author_withdrawal.py
 engine/author_withdrawal_trace.py
+engine/bipartite.py
+engine/capacity_bound.py
 engine/conservation.py
+engine/count_bound.py
+engine/count_witness.py
 engine/contact_projection.py
 engine/event_preconditions.py
 engine/finite.py
 engine/key_conflict.py
 engine/local_rules.py
 engine/member_count.py
+engine/member_symmetry.py
 engine/molir.py
 engine/molish.py
 engine/molish_version.py

@@ -1,0 +1,9 @@
+model CompetingBindings
+use occupancy
+actors Ligand = A, B
+sites Pocket = Site
+
+rule bind_A = bind(A, Site)
+rule bind_B = bind(B, Site)
+query A_wins = bound(A, Site)
+query B_wins = bound(B, Site)

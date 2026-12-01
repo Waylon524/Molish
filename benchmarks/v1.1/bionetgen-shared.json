@@ -1,0 +1,190 @@
+{
+  "parserSHA256": "b0327d2acb6c4bd79d3b1a6371750f1941c57d16b31f34b5c3651b037c1d6f90",
+  "runnerSHA256": "1012ccacbfc1147b0d9896aef3b450a7cf4bb9a76c96456adaf63b7de89eb949",
+  "runs": [
+    {
+      "n": 4,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "species": 14,
+      "reactions": 16,
+      "states": 21,
+      "directedTransitions": 64,
+      "graphSHA256": "b0c139c0f3d36ca642d4ba10d207d78ff7a46904188fc0ef14ab28b4bdf01ea8",
+      "sourceSHA256": "f71f552341cd31e20c0e8a339eb7e607b11ef941562672d110c39bf85f186945",
+      "netSHA256": "50d5ffe94cb8ad829f4efd7586018e750040625293d01d47b889b18debd5da67",
+      "eachReceptorShortest": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1,
+        "R4": 1
+      },
+      "queries": {
+        "first": {
+          "answer": "YES",
+          "shortest": 1
+        },
+        "last": {
+          "answer": "YES",
+          "shortest": 1
+        },
+        "two": {
+          "answer": "YES",
+          "shortest": 2
+        },
+        "three": {
+          "answer": "NO",
+          "shortest": null
+        }
+      }
+    },
+    {
+      "n": 8,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "species": 26,
+      "reactions": 32,
+      "states": 73,
+      "directedTransitions": 256,
+      "graphSHA256": "c975fb9fbf7bce207357bdbaba6caab84f5051e4e276463083a59f7304efc16b",
+      "sourceSHA256": "7672c7d1eebad4f25d4991725cfda82ed1a57fe315ead5d169a2bcad2410c907",
+      "netSHA256": "183807666e639db30ef5f862e890e38533cff8a052815bf09f803ec79bac425b",
+      "eachReceptorShortest": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1,
+        "R4": 1,
+        "R5": 1,
+        "R6": 1,
+        "R7": 1,
+        "R8": 1
+      },
+      "queries": {
+        "first": {
+          "answer": "YES",
+          "shortest": 1
+        },
+        "last": {
+          "answer": "YES",
+          "shortest": 1
+        },
+        "two": {
+          "answer": "YES",
+          "shortest": 2
+        },
+        "three": {
+          "answer": "NO",
+          "shortest": null
+        }
+      }
+    },
+    {
+      "n": 16,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "species": 50,
+      "reactions": 64,
+      "states": 273,
+      "directedTransitions": 1024,
+      "graphSHA256": "23d09556fd4f145297d2a4658b72775f595cfa997b1195d6b9f8931c36ba12ad",
+      "sourceSHA256": "a980140edd8eb68b433ec014c467f547ca495c96f656c7ef51d8b2d488ec8abe",
+      "netSHA256": "8d6007c7d321112028c38fec1fdf4fae7b8ba831ebc457a4624ab4f6f03fbc0b",
+      "eachReceptorShortest": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1,
+        "R4": 1,
+        "R5": 1,
+        "R6": 1,
+        "R7": 1,
+        "R8": 1,
+        "R9": 1,
+        "R10": 1,
+        "R11": 1,
+        "R12": 1,
+        "R13": 1,
+        "R14": 1,
+        "R15": 1,
+        "R16": 1
+      },
+      "queries": {
+        "first": {
+          "answer": "YES",
+          "shortest": 1
+        },
+        "last": {
+          "answer": "YES",
+          "shortest": 1
+        },
+        "two": {
+          "answer": "YES",
+          "shortest": 2
+        },
+        "three": {
+          "answer": "NO",
+          "shortest": null
+        }
+      }
+    },
+    {
+      "n": 32,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "species": 98,
+      "reactions": 128,
+      "states": 1057,
+      "directedTransitions": 4096,
+      "graphSHA256": "200ebe774ba7cb97cdd20f0b73415f0c97272c4da22b0d590e3ebd27ff3fa548",
+      "sourceSHA256": "688d14c18beeab4d1ac4b6ba692bd25377e84c1193e9ed285e0d3923eea201a9",
+      "netSHA256": "7960b8158b6c0e163e0b8c4d049533126465fc0a639c3f917688792f6b270679",
+      "eachReceptorShortest": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1,
+        "R4": 1,
+        "R5": 1,
+        "R6": 1,
+        "R7": 1,
+        "R8": 1,
+        "R9": 1,
+        "R10": 1,
+        "R11": 1,
+        "R12": 1,
+        "R13": 1,
+        "R14": 1,
+        "R15": 1,
+        "R16": 1,
+        "R17": 1,
+        "R18": 1,
+        "R19": 1,
+        "R20": 1,
+        "R21": 1,
+        "R22": 1,
+        "R23": 1,
+        "R24": 1,
+        "R25": 1,
+        "R26": 1,
+        "R27": 1,
+        "R28": 1,
+        "R29": 1,
+        "R30": 1,
+        "R31": 1,
+        "R32": 1
+      },
+      "queries": {
+        "first": {
+          "answer": "YES",
+          "shortest": 1
+        },
+        "last": {
+          "answer": "YES",
+          "shortest": 1
+        },
+        "two": {
+          "answer": "YES",
+          "shortest": 2
+        },
+        "three": {
+          "answer": "NO",
+          "shortest": null
+        }
+      }
+    }
+  ]
+}

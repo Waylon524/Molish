@@ -1,0 +1,11 @@
+model SharedLigands
+entities Receptor = R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22, R23, R24, R25, R26, R27, R28, R29, R30, R31, R32
+entities Ligand = L1, L2
+state Occupancy of Receptor = free, occupied
+dynamic pair(Receptor, Ligand) key(1) key(2)
+rule bind(r: Receptor, l: Ligand) when none pair(r, _) & none pair(_, l) -> add pair(r, l) & set(Occupancy, r, occupied)
+rule release(r: Receptor, l: Ligand) when pair(r, l) -> remove pair(r, l) & set(Occupancy, r, free)
+query first = is(Occupancy, R1, occupied)
+query last = is(Occupancy, R32, occupied)
+query two = count(r: Receptor where is(Occupancy, r, occupied)) >= 2
+query three = count(r: Receptor where is(Occupancy, r, occupied)) >= 3

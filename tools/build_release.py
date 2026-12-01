@@ -12,7 +12,7 @@ import tarfile
 import tempfile
 
 
-def build(revision, destination):
+def build(revision, destination, prism_adapter=False):
     repo = Path(__file__).resolve().parents[1]
     commit = subprocess.check_output(
         ["git", "rev-parse", "--verify", "--end-of-options", revision + "^{commit}"],
@@ -20,8 +20,11 @@ def build(revision, destination):
     tree = subprocess.check_output(["git", "archive", "--format=tar", commit], cwd=repo)
     destination.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(tree), mode="r:") as source:
-        # Read the file list from the same commit as the compiler.
-        paths = source.extractfile("tools/distribution-files.txt").read().decode("utf-8").splitlines()
+        if prism_adapter:
+            paths = ["LICENSE"] + [f"adapters/prism/{name} -> {name}" for name in
+                                   ("README.md", "mapping.py", "molish_prism.py")]
+        else:
+            paths = source.extractfile("tools/distribution-files.txt").read().decode("utf-8").splitlines()
         contents = {}
         for path in paths:
             src, _, alias = path.partition(" -> ")
@@ -36,7 +39,8 @@ def build(revision, destination):
         version = re.search(rb'^VERSION = "(\d+\.\d+\.\d+)"$', metadata, re.M)
         if not version:
             raise ValueError("release version missing from committed engine/molish_version.py")
-        name = "molish-" + version.group(1).decode("ascii")
+        prefix = "molish-prism-" if prism_adapter else "molish-"
+        name = prefix + version.group(1).decode("ascii")
         archive = destination / (name + ".tar.gz")
         with tempfile.TemporaryDirectory(dir=destination) as tmp:
             pending = Path(tmp) / archive.name
@@ -60,5 +64,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", default="HEAD")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--prism-adapter", action="store_true", help="build the optional PRISM adapter separately")
     options = parser.parse_args()
-    build(options.revision, options.output)
+    build(options.revision, options.output, options.prism_adapter)

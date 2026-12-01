@@ -1,0 +1,9 @@
+{
+  "query": "attached",
+  "timeSeconds": 1,
+  "rateUnit": "s^-1",
+  "rateScope": "perEnabledBinding",
+  "rates": {
+    "attach": {"value": 1, "source": "Assumed constant hazard for the single free pair."}
+  }
+}

@@ -8,9 +8,11 @@ from pathlib import Path
 from author import AuthorModel
 from author_readouts import distinct_keys
 from author_temporal import verify_temporal
-from finite import Engine, cbor
+from capacity_bound import capacity_checks
+from count_bound import count_bound_checks
+from finite import Engine, cbor, closure_checks_per_state
 from molir import (AF_QUERY, TEMPORAL_QUERY_PREFIX, decode_cbor, dg, parse,
-                      replay_witness, verify_chain, verify_closure, verify_conservation,
+                      replay_witness, verify_capacity_bound, verify_chain, verify_closure, verify_conservation, verify_count_bound,
                       verify_key_conflict, verify_query, verify_unwritten)
 from molish_version import BUILD_ID, VERSION
 from unwritten import writer_restrictions
@@ -106,17 +108,36 @@ def _verify_state_result(package, query, result):
     initials = {dg(cbor(state)) for state in engine.start}
     checked = set()
     outcomes = set()
-    readers = (replay_witness, verify_closure, verify_unwritten, verify_chain, verify_key_conflict, verify_conservation)
-    states = 0
+    readers = {0: replay_witness, 1: verify_closure, 2: verify_unwritten, 3: verify_chain,
+               4: verify_key_conflict, 5: verify_conservation, 7: verify_count_bound, 8: verify_capacity_bound}
+    states = checks = 0
+    has_count_proof = any(case[1] in (7, 8) for case in cases)
     for start, kind, proof in cases:
         case_id = dg(cbor(start))
-        if case_id not in initials or case_id in checked or kind not in range(len(readers)):
+        if case_id not in initials or case_id in checked or kind not in readers:
             raise ValueError("invalid initial case or unsupported proof kind")
         checked.add(case_id)
         states += len(proof[0]) + 1 if kind == 0 else len(proof) if kind == 1 else 1
         if states > limits[1]:
             raise ValueError("result exceeds state budget")
         readers[kind](package, query, result, case_id)
+        if has_count_proof:
+            if kind == 0:
+                checks += len(proof[0]) + 1  # Replay the listed events and the final target.
+            elif kind == 1:
+                checks += len(proof) * closure_checks_per_state(engine, target)
+            elif kind == 3:
+                checks += len(proof)
+            elif kind == 5:
+                checks += 1 + len(engine.rules)
+            elif kind == 7:
+                checks += count_bound_checks(proof[1])
+            elif kind == 8:
+                checks += capacity_checks(engine, proof)
+            else:
+                checks += 1
+            if checks > limits[2]:
+                raise ValueError("count bound exceeds shared check budget")
         outcomes.add(int(kind != 0))
     complete = checked == initials
     expected = quantifier if quantifier in outcomes else (1 - quantifier if complete else 2)

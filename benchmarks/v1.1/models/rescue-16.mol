@@ -1,0 +1,8 @@
+model LocalProcessing
+entities Member = M1, M2, M3, M4, M5, M6, M7, M8, M9, M10, M11, M12, M13, M14, M15, M16
+state Phase of Member = raw, primed, done
+initial is(Phase, M1, primed)
+rule prime(m: Member) when is(Phase, m, raw) -> set(Phase, m, primed)
+rule finish(m: Member) when is(Phase, m, primed) -> set(Phase, m, done)
+query near = count(m: Member where is(Phase, m, done)) >= 15 without prime(M1), finish(M2)
+query all = count(m: Member where is(Phase, m, done)) == 16 without prime(M1), finish(M2)

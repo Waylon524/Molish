@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from author import CONTACT
+from author import ALL_ACTORS, ALL_SITES, CONTACT
 from author_closure import print_closure_conditions
 from author_counts import COMPARISONS
 from finite import cbor
@@ -77,10 +77,45 @@ class WitnessExplanation:
 
     def chain(self, checked, start):
         position, steps = checked
+        return {"conditionIndex": position, "steps": self.chain_steps(steps, start)}
+
+    def capacity_bound(self, checked, guard, condition, start):
+        index, predicate, relation, position, upper = checked[:5]
+        marker = guard[2][predicate][1]
+        if marker in self.markers:
+            field, value = self.markers[marker]
+            marker_text = call_text("is", [field, "member", value])
+        else:
+            marker_text = call_text(self.relations[marker], ["member"])
+        types = {sort: name for name, (sort, _, _) in self.model.groups.items()}
+        types.update({ALL_ACTORS: "actor", ALL_SITES: "site"})
+        resource_sort = self.engine.rels[relation][0][1 - position]
+        initially_marked = sum(r == marker for r, _ in self.engine.facts(start, marker))
+        proof = {"conditionIndex": index, "condition": condition, "predicateIndex": predicate,
+                 "marker": marker_text, "memberType": types[guard[1]],
+                 "relation": self.relations[relation], "memberPosition": position + 1,
+                 "resourceType": types[resource_sort], "keyPosition": 2 - position,
+                 "upperBound": upper, "initialMarkedCount": initially_marked,
+                 "checkedRuleCount": len(self.engine.rules)}
+        if len(checked) > 5:
+            allowed, member_pos, members, resources = checked[5:]
+            proof["staticCover"] = {"relation": self.relations[allowed], "memberPosition": member_pos + 1,
+                                    "members": [self.labels[m] for m in members],
+                                    "resources": [self.labels[r] for r in resources]}
+        return proof
+
+    def chain_steps(self, steps, start):
         named = []
         for atom, reasons, entry_banned in steps:
-            condition, = self.conditions([atom], (), start, {}, {}, {}, None)
-            step = {"condition": condition["test"]}
+            if atom[0] == 3 and atom[1] in self.markers:
+                # One missing enum marker excludes just that particular value.
+                field, value = self.markers[atom[1]]
+                member, = self.engine.args(atom[2], ())
+                condition = "not " + call_text("is", [field, self.labels[member], value])
+            else:
+                detail, = self.conditions([atom], (), start, {}, {}, {}, None)
+                condition = detail["test"]
+            step = {"condition": condition}
             if reasons:
                 writers = []
                 for rid, fixed, blockers in reasons:
@@ -91,7 +126,7 @@ class WitnessExplanation:
             else:
                 step["reason"] = "entry forbidden" if entry_banned else "no permitted writer"
             named.append(step)
-        return {"conditionIndex": position, "steps": named}
+        return named
 
     def linear_text(self, expression):
         _, constant, terms = expression
@@ -301,6 +336,23 @@ def conservation_text(proof):
             f" and is preserved by all {len(proof['ruleDeltas'])} rules")
 
 
+def count_bound_text(proof):
+    return (f"at most {proof['upperBound']} of {proof['populationSize']} members "
+            f"can match the predicate in {proof['condition']}")
+
+
+def capacity_bound_text(proof):
+    if cover := proof.get("staticCover"):
+        ends = [label + " " + ", ".join(cover[label]) for label in ("members", "resources") if cover[label]]
+        reason = (f"every allowed pair in {cover['relation']} touches the following cover ({' / '.join(ends)})"
+                  if ends else f"{cover['relation']} contains no allowed pairs")
+        return (f"at most {proof['upperBound']} {proof['memberType']} members can match because "
+                f"{proof['relation']} requires distinct {proof['resourceType']} partners and {reason}")
+    return (f"at most {proof['upperBound']} {proof['memberType']} members can match because "
+            f"{proof['relation']} covers each member satisfying {proof['marker']} and "
+            f"key({proof['keyPosition']}) requires distinct {proof['resourceType']} partners")
+
+
 def print_explanation(outcome):
     def sources(claims):
         return ", ".join(f"{c['source']} {c['stance']}" for c in claims)
@@ -327,6 +379,19 @@ def print_explanation(outcome):
 
     for case in outcome.get("cases", [outcome]):
         print_closure_conditions(case, "cases" in outcome)
+        if "capacityBound" in case:
+            proof = case["capacityBound"]
+            if "cases" in outcome:
+                print(f"  initial case {case['caseId']}  {capacity_bound_text(proof)}")
+            print(f"    {proof['initialMarkedCount']} initially marked members covered by "
+                  f"{proof['relation']} at position {proof['memberPosition']}. "
+                  f"All {proof['checkedRuleCount']} rule updates preserve coverage.")
+        if "countBound" in case:
+            proof = case["countBound"]
+            if "cases" in outcome:
+                print(f"  initial case {case['caseId']}  {count_bound_text(proof)}")
+            for member in proof["excludedMembers"]:
+                print(f"    {member['member']}: {chain_text(member)}")
         if "localProof" in case:
             if "cases" in outcome:
                 print(f"  initial case {case['caseId']}")

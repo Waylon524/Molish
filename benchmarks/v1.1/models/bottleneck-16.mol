@@ -1,0 +1,12 @@
+model SelectiveBinding
+entities Receptor = R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16
+entities Ligand = L1, L2, L3, L4
+state Occupancy of Receptor = free, occupied
+static fits(Receptor, Ligand)
+fact fits(R1, L1) & fits(R1, L2) & fits(R1, L3) & fits(R1, L4) & fits(R2, L1) & fits(R2, L2) & fits(R3, L1) & fits(R3, L2) & fits(R4, L1) & fits(R4, L2) & fits(R5, L1) & fits(R5, L2) & fits(R6, L1) & fits(R6, L2) & fits(R7, L1) & fits(R7, L2) & fits(R8, L1) & fits(R8, L2) & fits(R9, L1) & fits(R9, L2) & fits(R10, L1) & fits(R10, L2) & fits(R11, L1) & fits(R11, L2) & fits(R12, L1) & fits(R12, L2) & fits(R13, L1) & fits(R13, L2) & fits(R14, L1) & fits(R14, L2) & fits(R15, L1) & fits(R15, L2) & fits(R16, L1) & fits(R16, L2)
+dynamic pair(Receptor, Ligand) key(1) key(2)
+rule bind(r: Receptor, l: Ligand) when fits(r, l) & none pair(r, _) & none pair(_, l) -> add pair(r, l) & set(Occupancy, r, occupied)
+rule release(r: Receptor, l: Ligand) when pair(r, l) -> remove pair(r, l) & set(Occupancy, r, free)
+query three = count(r: Receptor where is(Occupancy, r, occupied)) >= 3
+query four = count(r: Receptor where is(Occupancy, r, occupied)) >= 4
+query five = count(r: Receptor where is(Occupancy, r, occupied)) >= 5

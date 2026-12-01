@@ -58,7 +58,7 @@ class Conservation(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "CONSERVATION_CONDITION"):
                 verify_conservation(compiled[1], query, claimed_result(compiled[1], query, start, invalid), case)
         with self.assertRaisesRegex(ValueError, "RESULT_CASE_KIND"):
-            verify_conservation(compiled[1], query, claimed_result(compiled[1], query, start, case_kind=7), case)
+            verify_conservation(compiled[1], query, claimed_result(compiled[1], query, start, case_kind=99), case)
 
         mutated = compile_text(original.replace("decrease Mono by 2", "decrease Mono by 1"))
         bad = check_queries(*mutated)["invariants"]["conserved"]

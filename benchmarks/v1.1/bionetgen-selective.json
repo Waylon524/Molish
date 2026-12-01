@@ -1,0 +1,209 @@
+{
+  "runs": [
+    {
+      "mode": "sparse",
+      "n": 4,
+      "species": 16,
+      "reactions": 16,
+      "pairs": 8,
+      "maximum": 2,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "sourceSha256": "264bb3270be584114660ceca42c63dd15fb161af26f8436432419c51a51d4e29",
+      "netSha256": "58b6754cbd2fb2aa4bcdac3ab45db5143a1e394f77b1166b3839fefc8ee5dc00",
+      "shortest": {
+        "3": null,
+        "4": null,
+        "5": null
+      },
+      "graph": {
+        "states": 21,
+        "directedEdges": 64,
+        "edgeSha256": "f122e7aee60165959863ede4142d5b253328809ba1ac8c27564cb19571e4ef80",
+        "firstAtCount": {
+          "0": 0,
+          "1": 1,
+          "2": 2
+        }
+      }
+    },
+    {
+      "mode": "sparse",
+      "n": 16,
+      "species": 52,
+      "reactions": 64,
+      "pairs": 32,
+      "maximum": 2,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "sourceSha256": "f7d8f33bc91b42e04b8afd787b3658ca091c418e12e78233107596f4194f671d",
+      "netSha256": "096292be0962f63f3d09ff18d189c9054b606d225301862d7bfa3c0073eafef0",
+      "shortest": {
+        "3": null,
+        "4": null,
+        "5": null
+      }
+    },
+    {
+      "mode": "sparse",
+      "n": 32,
+      "species": 100,
+      "reactions": 128,
+      "pairs": 64,
+      "maximum": 2,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "sourceSha256": "4dbebc64e6c85a46c4c699905898b4976884f14205087144bf571249a465e85c",
+      "netSha256": "144d36a2391660d7a645724b5a4a88a4fd20b1685995d9c786f33271b2c4f122",
+      "shortest": {
+        "3": null,
+        "4": null,
+        "5": null
+      }
+    },
+    {
+      "mode": "bottleneck",
+      "n": 4,
+      "species": 18,
+      "reactions": 20,
+      "pairs": 10,
+      "maximum": 3,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "sourceSha256": "bf8c95a0e412f6bb8594be1935b6bf83b19a0cba52e3ed322de45a3ba687266a",
+      "netSha256": "ba7c30bafe6b75f7a58f7f9113c59663fbb4de5d0bb273356eb2eeab98ee9f22",
+      "shortest": {
+        "3": 3,
+        "4": null,
+        "5": null
+      },
+      "graph": {
+        "states": 47,
+        "directedEdges": 188,
+        "edgeSha256": "0e5c91b463957b624313d54ec1ffbc9e27eca7fdbee5902f529e8404aaaa9b04",
+        "firstAtCount": {
+          "0": 0,
+          "1": 1,
+          "2": 2,
+          "3": 3
+        }
+      }
+    },
+    {
+      "mode": "bottleneck",
+      "n": 16,
+      "species": 54,
+      "reactions": 68,
+      "pairs": 34,
+      "maximum": 3,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "sourceSha256": "9a8401c53534d7c57fe517e9dd878abce2c2c74b7652086a9c4eaf48f7c68bd5",
+      "netSha256": "fb20bf7c9defb160de3fc585b1d3ab92773b07dbd7d0d1f290e8c68b7739e2e5",
+      "shortest": {
+        "3": 3,
+        "4": null,
+        "5": null
+      }
+    },
+    {
+      "mode": "bottleneck",
+      "n": 32,
+      "species": 102,
+      "reactions": 132,
+      "pairs": 66,
+      "maximum": 3,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "sourceSha256": "e635370a6d73942761e64c511ab1cc427baba83901cc54f78820d52d8f9d342c",
+      "netSha256": "0f0b4529dbf1bc28f2cda9a59dd73e173f85474f2cfb922abb275c9b1629693e",
+      "shortest": {
+        "3": 3,
+        "4": null,
+        "5": null
+      }
+    },
+    {
+      "mode": "bridge",
+      "n": 4,
+      "species": 19,
+      "reactions": 22,
+      "pairs": 11,
+      "maximum": 4,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "sourceSha256": "ff7c307861671245d220aedfd44888d2d39f5a1f3542603c6cb61f112fd6758c",
+      "netSha256": "b0a634551e9fb2711ec365c488d47be452b859c75432aaa08f38a3636f4c241c",
+      "shortest": {
+        "3": 3,
+        "4": 4,
+        "5": null
+      },
+      "graph": {
+        "states": 67,
+        "directedEdges": 294,
+        "edgeSha256": "653edd70aca5dd00ac39d9119704f3c7470c052adaa6dd07534b50895b1f142e",
+        "firstAtCount": {
+          "0": 0,
+          "1": 1,
+          "2": 2,
+          "3": 3,
+          "4": 4
+        }
+      }
+    },
+    {
+      "mode": "bridge",
+      "n": 16,
+      "species": 55,
+      "reactions": 70,
+      "pairs": 35,
+      "maximum": 4,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "sourceSha256": "1d6b2b06b45ffb21bd9a69b1098fc6426ce15cd4317cee894ccbe890e042358b",
+      "netSha256": "94a76de09cc37860b09c193c1fe70370d81a696e08e32fa279b5065c811ed43a",
+      "shortest": {
+        "3": 3,
+        "4": 4,
+        "5": null
+      }
+    },
+    {
+      "mode": "bridge",
+      "n": 32,
+      "species": 103,
+      "reactions": 134,
+      "pairs": 67,
+      "maximum": 4,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "sourceSha256": "89950e1f59eaa40cc790956f62074bea9d260cab87531ead31d8cf02137155fd",
+      "netSha256": "b431eb8f7ac1a984404ecffe4e6ece1add9e0823cf34075929824a5657263de9",
+      "shortest": {
+        "3": 3,
+        "4": 4,
+        "5": null
+      }
+    },
+    {
+      "mode": "open",
+      "n": 4,
+      "species": 24,
+      "reactions": 32,
+      "pairs": 16,
+      "maximum": 4,
+      "tool": "# Created by BioNetGen 2.9.3",
+      "sourceSha256": "65b709b1181d8b5b06b5ea29e818e9a9ae2f6232b8525c95f2c948cc5d8bf584",
+      "netSha256": "aff61e6df0f1274c93e60e063835a27716f28f98660c8cca3937db911882929e",
+      "shortest": {
+        "3": 3,
+        "4": 4,
+        "5": null
+      },
+      "graph": {
+        "states": 209,
+        "directedEdges": 1088,
+        "edgeSha256": "2b4478e713655c4fcd09a39d5a4e5786a2ade29b5415aa91b60a5316e5b7a4f7",
+        "firstAtCount": {
+          "0": 0,
+          "1": 1,
+          "2": 2,
+          "3": 3,
+          "4": 4
+        }
+      }
+    }
+  ]
+}

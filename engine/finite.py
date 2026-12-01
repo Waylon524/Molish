@@ -1,7 +1,13 @@
 from collections import deque
 from functools import cached_property
 from itertools import product
+from math import prod
 from member_count import COMPARE, OP as COUNT_MEMBERS, member_total
+
+def closure_checks_per_state(engine, target):
+    """A complete expansion tests every rule binding and every target binding."""
+    domains = [target[0], *(sorts for sorts, _, _ in engine.rules.values())]
+    return sum(prod(len(engine.sort[s]) for s in sorts) for sorts in domains)
 
 def head(kind,n):
     assert 0 <= n < 2**32

@@ -4,7 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 def runtime_digest():

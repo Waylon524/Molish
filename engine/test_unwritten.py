@@ -131,7 +131,7 @@ query ground(p: Protein) = is(Activity, off) & is(Activity, on) & ready(p) witho
         forbidden_entry = make_query(package, target, [[1, target[1][index][1], 1]])
         self.assertEqual(verify_unwritten(package, forbidden_entry, repack(forbidden_entry, index), case_id), index)
         with self.assertRaisesRegex(ValueError, "RESULT_CASE_KIND"):
-            verify_unwritten(package, query, repack(query, index, kind=7), case_id)
+            verify_unwritten(package, query, repack(query, index, kind=99), case_id)
         with self.assertRaisesRegex(ValueError, "NO_CLOSURE"):
             verify_closure(package, query, result, case_id)
         wrong_initial = [[1], [], []]

@@ -1,0 +1,95 @@
+{
+  "timeSeconds": 1,
+  "startingCounts": {
+    "freeA": 1,
+    "freeB": 1,
+    "AB": 0
+  },
+  "molish": {
+    "reachability": "YES",
+    "witness": [
+      {
+        "rule": "attach",
+        "binding": [],
+        "delta": [
+          [
+            1,
+            1,
+            [
+              1,
+              2
+            ]
+          ]
+        ]
+      }
+    ],
+    "verifiedWithPublicRuntime": true,
+    "oneSecondProbability": null,
+    "ratesRepresentable": false,
+    "cborHex": {
+      "model": "85664d6f6c697368010000858988828301006141830203614280808185010073497272657665727369626c6542696e64696e677824617574686f722d6465636c61726564206d656368616e69736d20617373756d7074696f6e808186018080808101800080810084820181018202810282038101820481028184018201020182810081018080808082018183808080818601018082840801008182000184080101818200028183010182820001820002808080818701036d4d6f6c69736820617574686f7273497272657665727369626c6542696e64696e6761317874646174613a6170706c69636174696f6e2f766e642e6d6f6c6973682e73796d626f6c732b63626f723b6261736536342c6877474367774e6d54476c6e5957356b5a57466a644739796777526d5547396a613256305a484e7064475741674947445a6d46306447466a614943426751474167413d3d82015820d0e0970d899873a0c63691423c767dfb515798dfa659541e06763b6c0532fc1f818501010182010100",
+      "query": "85664d6f6c6973680100018558209b9e5336ea3adcee0edd0d974ae16e05b441643c4499fef047a03a49ba3de4e700828081830201828200018200028084011904001a000186a01a00010000",
+      "proof": "85664d6f6c6973680100028658209b9e5336ea3adcee0edd0d974ae16e05b441643c4499fef047a03a49ba3de4e75820aa80de35a1177ebee43bc7938afded8ffbbfd639b82c0dd5e1ffd9ec1d950bd80001008183838080800082818301808183010182010280"
+    },
+    "provenance": {
+      "reportFormat": 1,
+      "toolVersion": "1.0.0",
+      "buildId": "sha256:fcbd968a1a118d11e32f890e7df119657b6cee2082804ddf75662d2ca1148f67",
+      "sha256": {
+        "source": "4a98c3924604b3b24e328a969296432c1035fb24fc662e15dbc25fd2039ba7d4"
+      }
+    },
+    "verifierVersion": "Molish 1.0.0",
+    "verifierEngineSha256": "fb739999574452753b2874959b755f3a0f34c50bbb790bc6630169f87d2b62e8"
+  },
+  "runNetworkSha256": "d00f38a76842cb97ba7694a6b26144f1b25f280f25565b51b74af4a486101910",
+  "filesSha256": {
+    "binding.bngl": "9b90a3450c053b3534060611a5a6fe9489a34a5b4802bb12f8c47b794a824495",
+    "binding.mol": "4a98c3924604b3b24e328a969296432c1035fb24fc662e15dbc25fd2039ba7d4",
+    "binding.prism": "2cede4dd5ed6d0400b864157bd44469040ed6ab1100f8bce201c6f06e4ab8082",
+    "binding.props": "bd12abaf9720c7d4fa1dd9a4c5ae5a7c774caae2f587e3337206db22fa26b457"
+  },
+  "seedRule": "1 + int.from_bytes(SHA256(ASCII('Molish-round4-binding-v1/{k}/{index}'))[:8], 'big') % 2147483646",
+  "cases": [
+    {
+      "ratePerSecond": 1,
+      "analytic": 0.6321205588285577,
+      "prism": 0.6321205587477934,
+      "prismVersion": "4.11",
+      "bngVersion": "2.9.3",
+      "ssa": {
+        "samples": 2048,
+        "boundAtOneSecond": 1318,
+        "fraction": 0.6435546875,
+        "wilson95": [
+          0.6225605733862413,
+          0.664011275268165
+        ],
+        "outcomesLsbFirstBase64": "qQd8+dtd/mt8pOfvuL1+76XExfNPzqvZ/udDeo/yKeZ8Zn8TX33Vfu79w9avgrdKit/l/5xmT3LIdfrof8/PoKmbd7xbm3zj6Nd/3Pb5Tf6xft9T3H7uP/em0eLP8A/2ufD+9N7yJzbb2zz97NuvaPZ235s9R1/hyfXXdr78NvqP2r94/N75T9d5uOp96XxlspPfW6//+6b9/Wv1y1xP16YT4/y+q67N+6R/zc6hOh3V3LPp59ft8drtv9jMoo+XUP9OlLrae087xiNEfG933nWpen23bfOz+wvvtta96792PahmeMvGXPH8t+9f//44952jUPfdU1/edZ3bs/zJ1g=="
+      },
+      "analyticInsideWilson95": true,
+      "bnglSha256": "9b90a3450c053b3534060611a5a6fe9489a34a5b4802bb12f8c47b794a824495",
+      "netSha256": "1cdbebb40cdabb6c184061676c7de513e078f11eca07471842275a53831eb041"
+    },
+    {
+      "ratePerSecond": 2,
+      "analytic": 0.8646647167633873,
+      "prism": 0.8646647166877792,
+      "prismVersion": "4.11",
+      "bngVersion": "2.9.3",
+      "ssa": {
+        "samples": 2048,
+        "boundAtOneSecond": 1758,
+        "fraction": 0.8583984375,
+        "wilson95": [
+          0.842627203180229,
+          0.8728276842766899
+        ],
+        "outcomesLsbFirstBase64": "/7/v/99////9////+9r/33+//11vX/v///+7X+///733/Vf/797t5v/3v3X/4/33//fv/7bu//9f7X/e3z3//+f/3/70/9/v/1//9r//H/9f+3/d/39V//79Nv997f3r/5/rv/f/9+/+m3/e+33/N//3+7v//3v3Xv/v3/X+f373//6+///vvd3/v/2/vP3y/72/v//n3t/7fz//37/f/vP9d8f/+/397//3/3u9Xf7vv6/ffvZv+/7/3/6/f/5//+tf/9/fef/7/v////3//3uff///rvXbt//+v9/z+3f/vf+v+3/u//d//7/7//+/7//vv7Vf//f/f+9+N8///Q=="
+      },
+      "analyticInsideWilson95": true,
+      "bnglSha256": "d4c2f3afc80100773ced6e11a1588de8036c55df61c68420a69b882c9b1c0c94",
+      "netSha256": "9d2fe99bbb8ef1c623c2edec2cbdc88110af196f533aec6dc861b3bdf42602d0"
+    }
+  ]
+}

@@ -93,7 +93,7 @@ class ProofChains(unittest.TestCase):
             with self.subTest(proof=invalid), self.assertRaisesRegex(ValueError, "CHAIN_"):
                 verify_chain(package, query, chain_result(package, query, start, invalid), case_id)
         with self.assertRaisesRegex(ValueError, "RESULT_CASE_KIND"):
-            verify_chain(package, query, chain_result(package, query, start, body[5][0][2], 7), case_id)
+            verify_chain(package, query, chain_result(package, query, start, body[5][0][2], 99), case_id)
         with self.assertRaisesRegex(ValueError, "NO_WITNESS"):
             verify_chain(package, query, result, bytes(32))
         for override in ["\nrule bypass when is(Gate, closed) -> add arrived(I)",

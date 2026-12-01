@@ -5,6 +5,9 @@ from math import prod
 from finite import match_terms
 
 
+WRITE_EFFECT = {0: 0, 2: 1, 3: 2}
+
+
 def writer_restrictions(engine, forbidden):
     disabled = set()
     blocked_values = set()
@@ -32,14 +35,15 @@ def writer_restrictions(engine, forbidden):
 
 
 class WriterIndex:
-    def __init__(self, engine, forbidden):
+    def __init__(self, engine, forbidden, *, signed=False):
         self.engine = engine
+        self.signed = signed
         disabled, self.blocked_values, self.excluded = writer_restrictions(engine, forbidden)
         self.effects = defaultdict(list)
         for rid, (_, _, effects) in engine.rules.items():
             if rid not in disabled:
                 for effect in effects:
-                    if effect[0] in (0, 1):
+                    if effect[0] in (0, 1) or (signed and effect[0] == 2):
                         op, resource, value = effect
                         self.effects[op, resource].append((rid, value))
 
@@ -55,7 +59,8 @@ class WriterIndex:
             if slot is not None and type(value) is int and value in slot[0]:
                 return (op, resource, value)
             return None
-        if op != 2 or resource not in self.engine.rels or not isinstance(value, (tuple, list)):
+        if ((op != 2 and not (self.signed and op == 3))
+                or resource not in self.engine.rels or not isinstance(value, (tuple, list))):
             return None
         args = []
         for term in value:
@@ -83,7 +88,9 @@ class WriterIndex:
             if self.engine.rels[resource][1] == 0:
                 return
             args = tuple(v for _, v in value)
-        for rid, output in self.effects.get((0 if op == 0 else 1, resource), ()):
+        # An absence can be established only by removing that exact fact.
+        effect_op = WRITE_EFFECT[op]
+        for rid, output in self.effects.get((effect_op, resource), ()):
             if op == 0 and output != value:
                 continue
             domains = [self.engine.sort[s] for s in self.engine.rules[rid][0]]

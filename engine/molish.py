@@ -11,15 +11,16 @@ from author_closure import closure_conditions
 from author_compare import compare_queries, comparison_summary_lines
 from author_symbols import read_symbols
 from author_evidence import KINDS, ORIGINS, STANCES
-from author_explain import (WitnessExplanation, chain_text, conservation_text, history_explanation,
-                            key_conflict_text, print_explanation)
+from author_explain import (WitnessExplanation, capacity_bound_text, chain_text, conservation_text,
+                            count_bound_text, history_explanation, key_conflict_text, print_explanation)
 from author_observe import prepare_observation
 from author_temporal import solve_temporal, verify_temporal
 from conservation import counter_disequality
 from contact_projection import project_contacts
 from finite import Engine, cbor
-from molir import (applicable_claim_ids, dg, pack, pack_state_query, parse, replay_witness, verify_chain,
-                      verify_closure, verify_conservation, verify_key_conflict, verify_unwritten)
+from molir import (applicable_claim_ids, dg, pack, pack_state_query, parse, replay_witness, verify_capacity_bound,
+                   verify_chain, verify_closure, verify_conservation, verify_count_bound, verify_key_conflict,
+                   verify_unwritten)
 from molish_version import VERSION
 from solver import RuleBindings, bounded
 from temporal_bindings import HISTORY_OPS
@@ -325,7 +326,23 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
                         view["targetBinding"] = row["targetBinding"].copy()
                     row["projection"] = view
             else:
-                if kind == 6:
+                if kind == 8:
+                    checked = verify_capacity_bound(package, query, result, case_id)
+                    guard = target[1][checked[0]]
+                    condition = next(text for test, text in conditions if test == guard)
+                    row["capacityBound"] = explainer().capacity_bound(checked, guard, condition, start)
+                elif kind == 7:
+                    index, bound, excluded = verify_count_bound(package, query, result, case_id)
+                    guard = target[1][index]
+                    condition = next(text for test, text in conditions if test == guard)
+                    row["countBound"] = {
+                        "conditionIndex": index, "condition": condition,
+                        "populationSize": len(engine.sort[guard[1]]), "upperBound": bound,
+                        "excludedMembers": [{"member": labels[member], "predicateIndex": predicate,
+                                             "steps": explainer().chain_steps(steps, start)}
+                                            for member, predicate, steps in excluded],
+                    }
+                elif kind == 6:
                     subject_group = next(group for group, (sort, _, _) in model.groups.items()
                                          if sort == checked["subjectSort"])
                     row["localProof"] = {
@@ -583,6 +600,10 @@ def print_comparison(comparison):
 
 
 def negative_detail(outcome):
+    if "capacityBound" in outcome:
+        return capacity_bound_text(outcome["capacityBound"])
+    if "countBound" in outcome:
+        return count_bound_text(outcome["countBound"])
     if "localProof" in outcome:
         proof = outcome["localProof"]
         return (f"verified local proof for {len(proof['slices'])} {proof['subjectType']} "

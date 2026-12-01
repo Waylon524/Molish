@@ -1,0 +1,7 @@
+model IrreversibleBinding
+use occupancy
+actors Ligand = A
+sites Pocket = B
+
+rule attach = bind(A, B)
+query attached = bound(A, B)

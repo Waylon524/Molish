@@ -1,0 +1,8 @@
+model IndependentProcessing
+entities Member = M1, M2, M3, M4, M5, M6, M7, M8, M9, M10, M11, M12, M13, M14, M15, M16
+state Phase of Member = P0, P1, P2, P3
+rule step1(m: Member) when is(Phase, m, P0) -> set(Phase, m, P1)
+rule step2(m: Member) when is(Phase, m, P1) -> set(Phase, m, P2)
+rule step3(m: Member) when is(Phase, m, P2) -> set(Phase, m, P3)
+query half = count(m: Member where is(Phase, m, P3)) >= 8
+query all = count(m: Member where is(Phase, m, P3)) >= 16

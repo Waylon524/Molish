@@ -1,0 +1,12 @@
+model SelectiveBinding
+entities Receptor = R1, R2, R3, R4
+entities Ligand = L1, L2, L3, L4
+state Occupancy of Receptor = free, occupied
+static fits(Receptor, Ligand)
+fact fits(R1, L1) & fits(R1, L2) & fits(R1, L3) & fits(R1, L4) & fits(R2, L1) & fits(R2, L2) & fits(R3, L1) & fits(R3, L2) & fits(R4, L1) & fits(R4, L2)
+dynamic pair(Receptor, Ligand) key(1) key(2)
+rule bind(r: Receptor, l: Ligand) when fits(r, l) & none pair(r, _) & none pair(_, l) -> add pair(r, l) & set(Occupancy, r, occupied)
+rule release(r: Receptor, l: Ligand) when pair(r, l) -> remove pair(r, l) & set(Occupancy, r, free)
+query three = count(r: Receptor where is(Occupancy, r, occupied)) >= 3
+query four = count(r: Receptor where is(Occupancy, r, occupied)) >= 4
+query five = count(r: Receptor where is(Occupancy, r, occupied)) >= 5

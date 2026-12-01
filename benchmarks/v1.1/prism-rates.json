@@ -1,0 +1,342 @@
+{
+  "absoluteTolerance": 1e-08,
+  "sources": {
+    "binding": {
+      "mol": {
+        "bytes": 130,
+        "nonemptyLines": 6,
+        "sha256": "4a98c3924604b3b24e328a969296432c1035fb24fc662e15dbc25fd2039ba7d4"
+      },
+      "json": {
+        "bytes": 212,
+        "nonemptyLines": 9,
+        "sha256": "50771f6bc83798f6307833ae0ddee1fd891a7afcdb9e41189dea25de6741d323"
+      }
+    },
+    "race": {
+      "mol": {
+        "bytes": 196,
+        "nonemptyLines": 8,
+        "sha256": "880cde55595074e6d2d9a17a5a406a269055f89720b5bc8b06b4df236d837630"
+      },
+      "json": {
+        "bytes": 311,
+        "nonemptyLines": 10,
+        "sha256": "c17de47cd8514c37c86dd3d740f15fad720c5837f99ce79ae61cebfa3c9ca13a"
+      }
+    }
+  },
+  "scenarioSpecificRuntimeCodeLines": {
+    "binding": 0,
+    "race": 0
+  },
+  "scenarios": [
+    {
+      "id": "binding-k1",
+      "derivedConfig": false,
+      "analytic": 0.6321205588285577,
+      "absoluteError": 8.076428414938164e-11,
+      "report": {
+        "status": "OK",
+        "configSha256": "50771f6bc83798f6307833ae0ddee1fd891a7afcdb9e41189dea25de6741d323",
+        "molishBuildId": "sha256:70f0bd2f221b833432f58fa85785c04cd293ccb42f4c8b99654592c1bb6074ec",
+        "modelSha256": "9b9e5336ea3adcee0edd0d974ae16e05b441643c4499fef047a03a49ba3de4e7",
+        "querySha256": "aa80de35a1177ebee43bc7938afded8ffbbfd639b82c0dd5e1ffd9ec1d950bd8",
+        "mapping": {
+          "stateCount": 2,
+          "stateSha256": [
+            "638ece629a0cddd5eb1bc166e2dcda3c40b09863aae8283b4e5eaa667328388f",
+            "7122a00c9b6141e18c18b5813721d6046941a1f72dfb71d1b255ce21f7c12866"
+          ],
+          "targetStates": [
+            1
+          ],
+          "transitions": [
+            {
+              "from": 0,
+              "to": 1,
+              "rate": "1",
+              "events": [
+                {
+                  "rule": "attach",
+                  "binding": []
+                }
+              ]
+            }
+          ],
+          "stats": {
+            "bindingChecks": 3,
+            "maxStates": 1024,
+            "maxChecks": 100000
+          }
+        },
+        "prism": {
+          "engine": "explicit",
+          "epsilon": 1e-08,
+          "modelSha256": "5664e65fbe36d99be864875246ffd528378ec9bab77fe94db21c612d77bd2920",
+          "propertySha256": "f6240f788cfb72969cfcd2f39d8b57c06dc83673ee129f4e63f4c5da51704580",
+          "version": "4.11"
+        },
+        "probability": 0.6321205587477934,
+        "config": {
+          "query": "attached",
+          "timeSeconds": 1,
+          "rateUnit": "s^-1",
+          "rateScope": "perEnabledBinding",
+          "rates": {
+            "attach": {
+              "value": 1,
+              "source": "Assumed constant hazard for the single free pair."
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "binding-k2",
+      "derivedConfig": true,
+      "analytic": 0.8646647167633873,
+      "absoluteError": 7.560663206618301e-11,
+      "report": {
+        "status": "OK",
+        "configSha256": "6d86bfdcae6d85ea0535561181c20a3000220f0a83df375003b8946ec9710206",
+        "molishBuildId": "sha256:70f0bd2f221b833432f58fa85785c04cd293ccb42f4c8b99654592c1bb6074ec",
+        "modelSha256": "9b9e5336ea3adcee0edd0d974ae16e05b441643c4499fef047a03a49ba3de4e7",
+        "querySha256": "aa80de35a1177ebee43bc7938afded8ffbbfd639b82c0dd5e1ffd9ec1d950bd8",
+        "mapping": {
+          "stateCount": 2,
+          "stateSha256": [
+            "638ece629a0cddd5eb1bc166e2dcda3c40b09863aae8283b4e5eaa667328388f",
+            "7122a00c9b6141e18c18b5813721d6046941a1f72dfb71d1b255ce21f7c12866"
+          ],
+          "targetStates": [
+            1
+          ],
+          "transitions": [
+            {
+              "from": 0,
+              "to": 1,
+              "rate": "2",
+              "events": [
+                {
+                  "rule": "attach",
+                  "binding": []
+                }
+              ]
+            }
+          ],
+          "stats": {
+            "bindingChecks": 3,
+            "maxStates": 1024,
+            "maxChecks": 100000
+          }
+        },
+        "prism": {
+          "engine": "explicit",
+          "epsilon": 1e-08,
+          "modelSha256": "ad0ca539737d20af7680eb29c21e2ac76782eba37b9c4d41ae79da864c45ec92",
+          "propertySha256": "f6240f788cfb72969cfcd2f39d8b57c06dc83673ee129f4e63f4c5da51704580",
+          "version": "4.11"
+        },
+        "probability": 0.8646647166877807,
+        "config": {
+          "query": "attached",
+          "timeSeconds": 1,
+          "rateUnit": "s^-1",
+          "rateScope": "perEnabledBinding",
+          "rates": {
+            "attach": {
+              "value": 2,
+              "source": "Assumed constant hazard for the single free pair."
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "race-A",
+      "derivedConfig": false,
+      "analytic": 0.3167376438773787,
+      "absoluteError": 3.8911929234330955e-11,
+      "report": {
+        "status": "OK",
+        "configSha256": "c17de47cd8514c37c86dd3d740f15fad720c5837f99ce79ae61cebfa3c9ca13a",
+        "molishBuildId": "sha256:70f0bd2f221b833432f58fa85785c04cd293ccb42f4c8b99654592c1bb6074ec",
+        "modelSha256": "6c756b321f5cbf45cd70f56a9f8fc4b116f9e299b60e98d3a4c537a8ed2da7e6",
+        "querySha256": "ec04b2f187823e3b8224a158eb3146c0c5f10f54d7b7c9fe84743fceec7036e2",
+        "mapping": {
+          "stateCount": 3,
+          "stateSha256": [
+            "638ece629a0cddd5eb1bc166e2dcda3c40b09863aae8283b4e5eaa667328388f",
+            "99d9d3faa22a71b3636cef40993671fba551e638d6f2fc0607e543b3e4a7faad",
+            "db300b6a4ac0f83b86f41aa3fa55cc551ffcfd7aad314e0b534170921bf0f875"
+          ],
+          "targetStates": [
+            1
+          ],
+          "transitions": [
+            {
+              "from": 0,
+              "to": 1,
+              "rate": "1",
+              "events": [
+                {
+                  "rule": "bind_A",
+                  "binding": []
+                }
+              ]
+            },
+            {
+              "from": 0,
+              "to": 2,
+              "rate": "2",
+              "events": [
+                {
+                  "rule": "bind_B",
+                  "binding": []
+                }
+              ]
+            }
+          ],
+          "stats": {
+            "bindingChecks": 7,
+            "maxStates": 1024,
+            "maxChecks": 100000
+          }
+        },
+        "prism": {
+          "engine": "explicit",
+          "epsilon": 1e-08,
+          "modelSha256": "fa7d0e0f2f70c7f850e6557fcdaba71bb6d6bfac0099d3ff201bba317e2f6c2e",
+          "propertySha256": "f6240f788cfb72969cfcd2f39d8b57c06dc83673ee129f4e63f4c5da51704580",
+          "version": "4.11"
+        },
+        "probability": 0.31673764383846675,
+        "config": {
+          "query": "A_wins",
+          "timeSeconds": 1,
+          "rateUnit": "s^-1",
+          "rateScope": "perEnabledBinding",
+          "rates": {
+            "bind_A": {
+              "value": 1,
+              "source": "Assumed constant hazard for free A at the vacant site."
+            },
+            "bind_B": {
+              "value": 2,
+              "source": "Assumed constant hazard for free B at the vacant site."
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "race-B",
+      "derivedConfig": true,
+      "analytic": 0.6334752877547574,
+      "absoluteError": 7.782385846866191e-11,
+      "report": {
+        "status": "OK",
+        "configSha256": "82490a87200ddc9947ed9febf8fc57d3baa4011070634836babe9359edf5f99b",
+        "molishBuildId": "sha256:70f0bd2f221b833432f58fa85785c04cd293ccb42f4c8b99654592c1bb6074ec",
+        "modelSha256": "6c756b321f5cbf45cd70f56a9f8fc4b116f9e299b60e98d3a4c537a8ed2da7e6",
+        "querySha256": "53761cfb03edf29093ddca8adebbdfecafedb039f6b5f15073423e167285c9eb",
+        "mapping": {
+          "stateCount": 3,
+          "stateSha256": [
+            "638ece629a0cddd5eb1bc166e2dcda3c40b09863aae8283b4e5eaa667328388f",
+            "99d9d3faa22a71b3636cef40993671fba551e638d6f2fc0607e543b3e4a7faad",
+            "db300b6a4ac0f83b86f41aa3fa55cc551ffcfd7aad314e0b534170921bf0f875"
+          ],
+          "targetStates": [
+            2
+          ],
+          "transitions": [
+            {
+              "from": 0,
+              "to": 1,
+              "rate": "1",
+              "events": [
+                {
+                  "rule": "bind_A",
+                  "binding": []
+                }
+              ]
+            },
+            {
+              "from": 0,
+              "to": 2,
+              "rate": "2",
+              "events": [
+                {
+                  "rule": "bind_B",
+                  "binding": []
+                }
+              ]
+            }
+          ],
+          "stats": {
+            "bindingChecks": 7,
+            "maxStates": 1024,
+            "maxChecks": 100000
+          }
+        },
+        "prism": {
+          "engine": "explicit",
+          "epsilon": 1e-08,
+          "modelSha256": "5c560d20740cdca918efb5b78039bbbf9c027a0513c4084a68cf8353e64b5890",
+          "propertySha256": "f6240f788cfb72969cfcd2f39d8b57c06dc83673ee129f4e63f4c5da51704580",
+          "version": "4.11"
+        },
+        "probability": 0.6334752876769335,
+        "config": {
+          "query": "B_wins",
+          "timeSeconds": 1,
+          "rateUnit": "s^-1",
+          "rateScope": "perEnabledBinding",
+          "rates": {
+            "bind_A": {
+              "value": 1,
+              "source": "Assumed constant hazard for free A at the vacant site."
+            },
+            "bind_B": {
+              "value": 2,
+              "source": "Assumed constant hazard for free B at the vacant site."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "missingRateControls": [
+    {
+      "id": "missing-attach",
+      "derivedConfig": true,
+      "backendInvoked": false,
+      "diagnostic": {
+        "code": "MISSING_RATE",
+        "message": "missing per-binding rate for attach()",
+        "rule": "attach",
+        "binding": [],
+        "parameter": "rates.attach.value"
+      }
+    },
+    {
+      "id": "missing-competitor",
+      "derivedConfig": true,
+      "backendInvoked": false,
+      "diagnostic": {
+        "code": "MISSING_RATE",
+        "message": "missing per-binding rate for bind_B()",
+        "rule": "bind_B",
+        "binding": [],
+        "parameter": "rates.bind_B.value"
+      }
+    }
+  ],
+  "raceStillFreeAtOneSecond": {
+    "fromReportedBranches": 0.049787068484599684,
+    "analytic": 0.049787068367863944
+  },
+  "originalBindingModelAndQueryReproduced": true
+}

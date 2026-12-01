@@ -143,7 +143,22 @@ function redraw() {
   const details = [...contacts];
   if (blocked) details.push('已禁用「' + blocked + '」');
   if (result.verdict === 'NO') {
-    if (result.conservation) {
+    if (result.capacityBound) {
+      const proof = result.capacityBound;
+      let reason = proof.relation + ' 的 key(' + proof.keyPosition + ') 要求不同成员使用不同资源';
+      if (proof.staticCover) {
+        const cover = proof.staticCover;
+        const ends = [];
+        if (cover.members.length) ends.push('成员 ' + cover.members.join('、'));
+        if (cover.resources.length) ends.push('资源 ' + cover.resources.join('、'));
+        reason += ends.length ? '，' + cover.relation + ' 中每个允许配对至少经过以下端点之一（' + ends.join(' / ') + '）'
+          : '，' + cover.relation + ' 没有允许配对';
+      }
+      details.push(proof.condition + ' 无法满足，' + reason + '，因此上限为 ' + proof.upperBound);
+    } else if (result.countBound) {
+      const proof = result.countBound;
+      details.push(proof.condition + ' 无法满足，' + proof.populationSize + ' 个成员中最多有 ' + proof.upperBound + ' 个符合条件');
+    } else if (result.conservation) {
       const proof = result.conservation;
       details.push(proof.equality + ' 在初态成立，' + proof.ruleDeltas.length + ' 条规则均保持该等式');
     } else if (result.keyConflict) {
