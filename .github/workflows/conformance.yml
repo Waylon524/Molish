@@ -4,25 +4,45 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Committed release tag to reproduce
+        required: true
+        type: string
+      sha256:
+        description: Published SHA-256 of the portable archive
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
   distribution:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         python: ['3.9', '3.14']
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.revision || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
       - name: Build and check the exact distribution
         shell: bash
+        env:
+          RELEASE_SHA256: ${{ inputs.sha256 }}
         run: |
           python tools/build_release.py --output "$RUNNER_TEMP/release"
           cd "$RUNNER_TEMP/release"
           sha256sum --check -- *.sha256
+          if [[ -n "$RELEASE_SHA256" ]]; then
+            [[ "$RELEASE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+            archive=(molish-*.tar.gz)
+            echo "$RELEASE_SHA256  ${archive[0]}" | sha256sum --check -
+          fi
           tar -xzf molish-*.tar.gz
           cd molish-*/
           python tools/check_distribution.py
