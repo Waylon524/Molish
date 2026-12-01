@@ -3,10 +3,10 @@
 import unittest
 from unittest.mock import patch
 
-from finite03 import cbor
+from finite import cbor
 from molish import check_queries
-from molish04 import dg, pack, parse, replay_witness, verify_chain, verify_closure
-from solver03 import bounded
+from molir import dg, pack, parse, replay_witness, verify_chain, verify_closure
+from solver import bounded
 from test_author_properties import EXAMPLES, compile_text
 
 
@@ -31,17 +31,16 @@ def result_bytes(report, name):
     return bytes.fromhex(row["queryCbor"]), bytes.fromhex(row["resultCbor"])
 
 
-def chain_result(package, query, start, proof, version=6):
-    core = parse(package, 0)[0]
-    body = [dg(core), dg(parse(query, 1)[1]), 1, 1, 0, [[start, 3, proof]]]
-    return pack(2, [dg(package), dg(query), pack(2, body, version)], version)
+def chain_result(package, query, start, proof, case_kind=3):
+    return pack(2, [dg(package), dg(query), 1, 1, 0, [[start, case_kind, proof]]])
+
 
 
 class ProofChains(unittest.TestCase):
     def test_identical_inputs_and_certificate_sizes(self):
         for filename, name, writer, sizes in [
-            ("protein-activation", "without_processed_state", "activate", (181, 180)),
-            ("channel-gating", "without_opening", "transit", (179, 179)),
+            ("protein-activation", "without_processed_state", "activate", (99, 98)),
+            ("channel-gating", "without_opening", "transit", (97, 97)),
         ]:
             compiled = compile_text((EXAMPLES / (filename + ".mol")).read_text())
             normal = check_queries(*compiled)
@@ -54,7 +53,7 @@ class ProofChains(unittest.TestCase):
             self.assertEqual(query, original_query)
             self.assertEqual((len(old_result), len(result)), sizes)
             self.assertEqual(result_bytes(check_queries(*compiled, explain=True), name), (query, result))
-            with patch("solver03.find_chain", side_effect=AssertionError("verifier called discovery")):
+            with patch("solver.find_chain", side_effect=AssertionError("verifier called discovery")):
                 _, checked = verify_chain(package, query, result, case)
                 self.assertEqual(len(checked), 2)
                 self.assertEqual(len(verify_closure(package, query, old_result, case)), 1)
@@ -80,7 +79,7 @@ class ProofChains(unittest.TestCase):
         query, result = result_bytes(report, "result")
         start, = engine.start
         case_id = dg(cbor(start))
-        body = parse(parse(result, 2, 6)[2], 2, 6)
+        body = parse(result, 2)
         root, gate, prepared, alternate = body[5][0][2]
         target, disabled = model.queries["result"]
         forbid = model.forbidden(disabled)
@@ -94,7 +93,7 @@ class ProofChains(unittest.TestCase):
             with self.subTest(proof=invalid), self.assertRaisesRegex(ValueError, "CHAIN_"):
                 verify_chain(package, query, chain_result(package, query, start, invalid), case_id)
         with self.assertRaisesRegex(ValueError, "RESULT_CASE_KIND"):
-            verify_chain(package, query, chain_result(package, query, start, body[5][0][2], 5), case_id)
+            verify_chain(package, query, chain_result(package, query, start, body[5][0][2], 7), case_id)
         with self.assertRaisesRegex(ValueError, "NO_WITNESS"):
             verify_chain(package, query, result, bytes(32))
         for override in ["\nrule bypass when is(Gate, closed) -> add arrived(I)",

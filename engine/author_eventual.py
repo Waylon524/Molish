@@ -8,14 +8,12 @@ in a deadlock, or a lasso with an explicit loop entry. No idle step is added.
 from functools import lru_cache
 
 from author_symbols import read_symbols
-from finite03 import Engine, cbor, make_state
-from molish04 import decode_cbor, dg, pack, pack_state_query, parse, verify_query
+from finite import Engine, cbor, make_state
+from molir import AF_QUERY, AF_CASE, dg, pack, pack_state_query, parse, verify_query
 from temporal_bindings import HISTORY_OPS
 from unwritten import writer_restrictions
 
 
-QUERY_TAG = "Molish.AF"
-CASE_TAG = "Molish.AF.case"
 STATE_LIMIT = 1024
 BYTE_LIMIT = 65536
 QUANTIFIER = "all-initials-all-maximal-runs"
@@ -106,8 +104,8 @@ def verify_must_reach(package, query, certificate, case_id=None):
 
 
 def _state_property(package, query):
-    tag, version, name, predicate_query = decode_cbor(query)
-    if (tag, version) != (QUERY_TAG, 1) or not isinstance(name, str) or not name:
+    name, predicate_query = parse(query, AF_QUERY)
+    if not isinstance(name, str) or not name:
         raise ValueError("must-reach query envelope")
     _, quantifier, target, forbidden, limits = verify_query(package, predicate_query)
     if quantifier != 1 or any(g[0] in HISTORY_OPS for g in target[1]):
@@ -119,14 +117,14 @@ def _verify(package, query, certificate, case_id):
     _, target, forbidden, limits = _state_property(package, query)
     if len(certificate) > limits[3]:
         raise ValueError("must-reach certificate byte limit")
-    tag, version, query_id, initial_id, kind, data = decode_cbor(certificate)
-    if (tag, version, query_id) != (CASE_TAG, 1, dg(query)):
+    query_id, initial_id, kind, data = parse(certificate, AF_CASE)
+    if query_id != dg(query):
         raise ValueError("must-reach result binding")
     if isinstance(case_id, str):
         case_id = bytes.fromhex(case_id)
     if case_id is not None and case_id != initial_id:
         raise ValueError("must-reach initial case binding")
-    engine = Engine(parse(parse(package, 0)[0], 0, 3))
+    engine = Engine(parse(package, 0)[0])
     writer_restrictions(engine, forbidden)
     start = next((s for s in engine.start if dg(cbor(s)) == initial_id), None)
     if start is None:
@@ -180,7 +178,7 @@ def _verify(package, query, certificate, case_id):
 
 
 def _event_renderer(package):
-    core = parse(parse(package, 0)[0], 0, 3)
+    core = parse(package, 0)[0]
     labels = {row[0]: row[2] for row in core[0][0]}
     _, symbols = read_symbols(package)
     variants = {variant[0]: (name, variant[1] if len(variant) == 2 else None)
@@ -210,7 +208,7 @@ def verify_must_reach_report(package, report):
     """Recompute the all-initial verdict from the supplied cases and property bytes."""
     if report["modelDigest"] != dg(package).hex():
         raise ValueError("must-reach report model binding")
-    engine = Engine(parse(parse(package, 0)[0], 0, 3))
+    engine = Engine(parse(package, 0)[0])
     query = bytes.fromhex(report["queryCbor"])
     name, _, _, _ = _state_property(package, query)
     if report.get("target") != name or report.get("quantifier") != QUANTIFIER or report.get("fairness") != "none":
@@ -230,7 +228,7 @@ def verify_must_reach_report(package, report):
                 raise ValueError("must-reach proved case has a stop reason")
             certificate = bytes.fromhex(case["resultCbor"])
             verdict = verify_must_reach(package, query, certificate, key)
-            kind, data = decode_cbor(certificate)[-2:]
+            kind, data = parse(certificate, AF_CASE)[-2:]
             details = _case_details(kind, data, len(certificate), render)
         if (PROOF_FIELDS.intersection(case) != details.keys() or
                 any(type(case[k]) is not type(value) or case[k] != value for k, value in details.items())):
@@ -256,9 +254,9 @@ def must_reach(model, package, engine, name, *, budget=100_000, max_checks=100_0
     if any(type(n) is not int or not 1 <= n < 2**32 for n in (max_initials, budget, max_checks)):
         raise ValueError("must-reach budgets must be positive 32-bit integers")
     forbidden = model.forbidden(disabled)
-    inner = pack_state_query(dg(parse(package, 0)[0]), 1, target, forbidden,
+    inner = pack_state_query(dg(package), 1, target, forbidden,
                              [max_initials, STATE_LIMIT, max_checks, BYTE_LIMIT])
-    query = cbor([QUERY_TAG, 1, name, pack(1, [dg(package), inner])])
+    query = pack(AF_QUERY, [name, inner])
     render = _event_renderer(package)
     report = {"target": name, "quantifier": QUANTIFIER, "fairness": "none",
               "modelDigest": dg(package).hex(), "queryCbor": query.hex(), "budget": budget,
@@ -277,7 +275,7 @@ def must_reach(model, package, engine, name, *, budget=100_000, max_checks=100_0
         if kind == "unknown":
             case["stop"] = "analysis budget" if data == "check limit" and checks == remaining else data
             continue
-        certificate = cbor([CASE_TAG, 1, dg(query), initial_id, kind, data])
+        certificate = pack(AF_CASE, [dg(query), initial_id, kind, data])
         if len(certificate) > BYTE_LIMIT:
             case["stop"] = "case byte limit"
             continue

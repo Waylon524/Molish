@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from math import prod
-from finite03 import match_terms
+from finite import match_terms
 
 
 def writer_restrictions(engine, forbidden):

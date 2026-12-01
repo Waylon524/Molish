@@ -1,6 +1,6 @@
 """An ordered list of ground facts proved permanently false from one initial state."""
 
-from finite03 import cbor
+from finite import cbor
 
 
 def find_chain(index, start, targets, checks_left, bytes_left):

@@ -5,7 +5,7 @@ import unittest
 from author import compile_file
 from author_withdrawal import withdraw_source
 from molish import check_queries
-from molish04 import replay_witness, result_case, verify_closure, verify_unwritten
+from molir import replay_witness, result_case, verify_closure, verify_unwritten
 from test_author_properties import EXAMPLES, compile_text
 
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from author import AuthorModel, compile_file
 from molish import check_queries
-from molish04 import get_case, pack, parse, verify_closure
+from molir import get_case, pack, parse, verify_closure
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "author"
 
@@ -76,14 +76,13 @@ class AuthorTests(unittest.TestCase):
         for name, verify in (("two_steps", get_case), ("lost_contact", verify_closure)):
             q = report["queries"][name]
             query = bytes.fromhex(q["queryCbor"])
-            model_hash, query_hash, inner = parse(bytes.fromhex(q["resultCbor"]), 2)
-            body = parse(inner, 2, 3)
+            body = parse(bytes.fromhex(q["resultCbor"]), 2)
             proof = body[5][0][2]
             if name == "two_steps":
                 proof[0][0][2] = []
             else:
                 proof.pop()
-            tampered = pack(2, [model_hash, query_hash, pack(2, body, 3)])
+            tampered = pack(2, body)
             with self.assertRaises(ValueError):
                 verify(package, query, tampered, case)
 

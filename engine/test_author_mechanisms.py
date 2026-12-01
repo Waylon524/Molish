@@ -2,7 +2,7 @@ import unittest
 
 from author_symbols import read_symbols
 from molish import check_queries
-from molish04 import assemble, dg, parse, verify_query
+from molir import assemble, dg, parse, verify_query
 from test_author_properties import EXAMPLES, compile_text
 
 
@@ -126,6 +126,6 @@ query each released = vacant(S) & not bound(A, S) & Fuel == 0
             self.assertEqual(view["events"][0]["binding"], case["events"][0]["binding"])
             self.assertEqual(view["goal"]["omitted"], ["Fuel == 0"])
             self.assertNotIn("counts", view["frames"][0])
-            core = parse(parse(bytes.fromhex(view["modelCbor"]), 0)[0], 0, 3)
+            core = parse(bytes.fromhex(view["modelCbor"]), 0)[0]
             self.assertEqual(core[3], [])
             self.assertEqual(len(core[7][1]), 1)

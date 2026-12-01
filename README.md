@@ -8,7 +8,7 @@
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776ab)](#quick-start)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE)
 
-[中文文档](#中文) · [English Documentation](#english) · [模型与证书格式 / Model and certificate formats](engine/Molish-0.4-spec.md) · [示例轨迹 / Example trace](engine/enzyme-trace.json)
+[中文文档](#中文) · [English Documentation](#english) · [模型与证书格式 / Model and certificate formats](engine/Molish-v1.0-spec.md) · [示例轨迹 / Example trace](engine/enzyme-trace.json)
 
 ---
 
@@ -30,7 +30,7 @@ bin/molish --version
 bin/molish check examples/author/receptor-ligand.mol
 ```
 
-解压后可将 `bin` 加入 PATH。在 Windows 上可用 `python bin/molish`。v1.0 固定了作者工具与标准库的版本，MolIR 和证明各自保留其格式版本。[v1.0 发布与升级说明](docs/releases/v1.0.md)
+解压后可将 `bin` 加入 PATH。在 Windows 上可用 `python bin/molish`。v1.0 固定了作者工具与标准库的版本，模型与证明均使用 v1.0 格式。[v1.0 发布与升级说明](docs/releases/v1.0.md)
 
 在这个模型中，R1 和 R2 都能识别 L2，初态只有 L1 在场。下面两个查询来自示例文件。
 
@@ -84,7 +84,7 @@ python3 engine/export_enzyme.py enzyme-trace.json
 
 在生成的 JSON 中，`scenarios.normal` 和 `scenarios.blocked` 对应两种情况。`steps` 记录实体 ID、状态、计数、触发规则与证据，`targetReached` 回答释放是否可达，`proof` 保存可供核查的 CBOR 封包。[默认输入](engine/enzyme.json) · [预生成结果](engine/enzyme-trace.json)
 
-要尝试其他初态，把默认输入另存为 `my-enzyme.json`，修改其中的 `entityId`、`region` 或 `initialSubstrate`。这三个字段是酶促示例导出器的配置，通用模型格式见[封包规范](engine/Molish-0.4-spec.md)。
+要尝试其他初态，把默认输入另存为 `my-enzyme.json`，修改其中的 `entityId`、`region` 或 `initialSubstrate`。这三个字段是酶促示例导出器的配置，通用模型格式见[封包规范](engine/Molish-v1.0-spec.md)。
 
 ```sh
 cp engine/enzyme.json my-enzyme.json
@@ -99,15 +99,15 @@ python3 engine/export_enzyme.py --source my-enzyme.json my-trace.json
 - **版本与来源。** Molish 支持按摘要锁定可复用定义，记录假设、观测和文献等证据，按上下文筛选适用断言，并核查单条轨迹从细粒度模型到粗粒度模型的投影。机器封包采用确定性 CBOR，以 SHA-256 摘要绑定模型、查询和结果。
 - **重放与可视化。** 宿主可以通过实体 ID 和区室名把已核查的轨迹绑定到场景。规范定义了面向 Molstage 等宿主的 3D 重放清单和带证据引用的知识图谱快照。TypeScript 空间运行时按宿主提供的区域约束和随机种子，生成可复现的群体位置与插值轨迹。
 
-Molish v1.0 编译器生成 0.4 格式的模型封包，其中嵌入 MolIR 0.3 有限状态核心。查询和证书各自记录格式版本。Python 参考实现面向小型、显式初态模型。物理时间、扩散和反应速率由外部定量模型定义，SBML / BNGL 部分目前只定义适配资格检查。[模型与证书格式草案](engine/Molish-0.4-spec.md) · [空间运行时说明](spatial/README.md)
+Molish v1.0 编译器将 MolIR 直接写入模型包。模型、查询和证书使用同一 v1.0 格式。Python 参考实现面向小型、显式初态模型。物理时间、扩散和反应速率由外部定量模型定义，SBML / BNGL 部分目前只定义适配资格检查。[模型与证书格式](engine/Molish-v1.0-spec.md) · [空间运行时说明](spatial/README.md)
 
 ### 仓库结构
 
 | 路径 | 内容 |
 | --- | --- |
-| [格式规范](engine/Molish-0.4-spec.md) | 模型封包、MolIR 执行语义和可复现的编码向量 |
-| [有限状态核心](engine/finite03.py) | 规则绑定、状态变更和可达性搜索 |
-| [模型封包参考实现](engine/molish04.py) | 封包装配、证明核查、轨迹投影与快照 |
+| [格式规范](engine/Molish-v1.0-spec.md) | 模型封包、MolIR 执行语义和可复现的编码向量 |
+| [有限状态核心](engine/finite.py) | 规则绑定、状态变更和可达性搜索 |
+| [模型封包参考实现](engine/molir.py) | 封包装配、证明核查、轨迹投影与快照 |
 | [酶促示例导出器](engine/export_enzyme.py) | 从示例配置构建模型并导出经过核查的轨迹 |
 | [空间群体运行时](spatial/README.md) | 独立的 TypeScript 模块与宿主接入示例 |
 
@@ -116,8 +116,8 @@ Molish v1.0 编译器生成 0.4 格式的模型封包，其中嵌入 MolIR 0.3 �
 在仓库根目录运行以下命令，核查 MolIR 核心与模型封包是否符合规范，测试作者语言和酶促示例，并逐字节重建默认轨迹。
 
 ```sh
-python3 engine/verify03.py
-python3 engine/verify04.py
+python3 engine/verify_core.py
+python3 engine/verify_format.py
 python3 -m unittest discover -s engine
 python3 engine/export_enzyme.py | cmp - engine/enzyme-trace.json
 ```
@@ -144,7 +144,7 @@ bin/molish --version
 bin/molish check examples/author/receptor-ligand.mol
 ```
 
-Add the extracted `bin` directory to PATH if desired. On Windows, run `python bin/molish`. The CLI and bundled author library are versioned together. MolIR and certificate envelopes carry their own format versions. [Release and upgrade notes](docs/releases/v1.0.md)
+Add the extracted `bin` directory to PATH if desired. On Windows, run `python bin/molish`. The CLI and bundled author library are versioned together. MolIR and certificates share the v1.0 format. [Release and upgrade notes](docs/releases/v1.0.md)
 
 In this model, both R1 and R2 recognize L2. Only L1 is initially present. Try these two queries from the file.
 
@@ -198,7 +198,7 @@ The example starts with three free substrate molecules and follows the same enzy
 
 In the exported JSON, `scenarios.normal` and `scenarios.blocked` contain the two cases. `steps` records entity IDs, states, counts, rules, and evidence. `targetReached` answers the release query, and `proof` contains the CBOR packages used for verification. [Default input](engine/enzyme.json) · [Pre-generated result](engine/enzyme-trace.json)
 
-To try a different initial condition, copy the default input to `my-enzyme.json` and edit `entityId`, `region`, or `initialSubstrate`. These fields configure the enzyme exporter. For the general model format, see the [model format specification (Chinese)](engine/Molish-0.4-spec.md).
+To try a different initial condition, copy the default input to `my-enzyme.json` and edit `entityId`, `region`, or `initialSubstrate`. These fields configure the enzyme exporter. For the general model format, see the [model format specification (Chinese)](engine/Molish-v1.0-spec.md).
 
 ```sh
 cp engine/enzyme.json my-enzyme.json
@@ -213,15 +213,15 @@ python3 engine/export_enzyme.py --source my-enzyme.json my-trace.json
 - **Versions and provenance.** Molish pins reusable definitions by digest, records evidence such as assumptions and observations, filters claims by context, and checks the projection of a single trace from a fine-grained model to a coarser one. Deterministic CBOR provides the machine format, and SHA-256 digests bind models, queries, and results.
 - **Replay and visualization.** Host applications can bind checked traces to scenes using entity IDs and compartment names. The specification defines 3D replay manifests for hosts such as Molstage, along with knowledge-graph snapshots that reference evidence. The TypeScript spatial runtime uses host-defined region constraints and a seed to reproduce particle positions and interpolate their motion.
 
-The Molish v1.0 compiler emits a model package in format 0.4 containing a MolIR 0.3 finite-state core. Queries and certificates carry their own format versions. The Python reference implementation targets small models with explicit initial states. Physical time, diffusion, and reaction rates belong to external quantitative models. The SBML and BNGL provisions currently cover eligibility checks for mapping. [Draft model and certificate formats (Chinese)](engine/Molish-0.4-spec.md) · [Spatial runtime guide (Chinese)](spatial/README.md)
+The v1.0 compiler embeds MolIR directly in the model. Models, queries and certificates share the v1.0 format. The Python reference implementation targets small models with explicit initial states. Physical time, diffusion, and reaction rates belong to external quantitative models. The SBML and BNGL provisions currently cover eligibility checks for mapping. [Model and certificate formats (Chinese)](engine/Molish-v1.0-spec.md) · [Spatial runtime guide (Chinese)](spatial/README.md)
 
 ### Repository layout
 
 | Path | Contents |
 | --- | --- |
-| [Format specification](engine/Molish-0.4-spec.md) | Model packages, MolIR execution semantics, and reproducible encoding vectors |
-| [Finite-state core](engine/finite03.py) | Rule binding, state updates, and reachability search |
-| [Model package reference implementation](engine/molish04.py) | Package assembly, proof checking, trace projection, and snapshots |
+| [Format specification](engine/Molish-v1.0-spec.md) | Model packages, MolIR execution semantics, and reproducible encoding vectors |
+| [Finite-state core](engine/finite.py) | Rule binding, state updates, and reachability search |
+| [Model package reference implementation](engine/molir.py) | Package assembly, proof checking, trace projection, and snapshots |
 | [Enzyme example exporter](engine/export_enzyme.py) | Builds a model from the example configuration and exports verified traces |
 | [Spatial population runtime](spatial/README.md) | Standalone TypeScript module with a host integration example |
 
@@ -230,8 +230,8 @@ The Molish v1.0 compiler emits a model package in format 0.4 containing a MolIR 
 Run these commands from the repository root to check conformance of the MolIR core and model package format, test the author language and the enzyme example, and reproduce the default trace byte for byte.
 
 ```sh
-python3 engine/verify03.py
-python3 engine/verify04.py
+python3 engine/verify_core.py
+python3 engine/verify_format.py
 python3 -m unittest discover -s engine
 python3 engine/export_enzyme.py | cmp - engine/enzyme-trace.json
 ```

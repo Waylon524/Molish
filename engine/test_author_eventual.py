@@ -3,8 +3,8 @@
 import unittest
 
 from author_eventual import must_reach, verify_must_reach, verify_must_reach_report
-from finite03 import cbor
-from molish04 import decode_cbor
+from finite import cbor
+from molir import AF_CASE, parse, pack
 from test_author_properties import EXAMPLES, compile_text
 
 
@@ -90,23 +90,23 @@ query possible = is(Form, mature)
         q = bytes.fromhex(rank["queryCbor"])
         case, = rank["cases"]
         original = bytes.fromhex(case["resultCbor"])
-        wire = decode_cbor(original)
+        wire = parse(original, AF_CASE)
         for payload in (wire[-1][1:], list(reversed(wire[-1])), wire[-1] * 2):
             with self.assertRaises(ValueError):
-                verify_must_reach(compiled[1], q, cbor(wire[:-1] + [payload]))
+                verify_must_reach(compiled[1], q, pack(AF_CASE, wire[:-1] + [payload]))
         with self.assertRaises(ValueError):
             verify_must_reach(compiled[1], q, original, bytes(32))
         with self.assertRaises(ValueError):
             verify_must_reach(compile_text(BRANCH)[1], q, original)
         loop = must_reach(*compiled, "transported")
         q2 = bytes.fromhex(loop["queryCbor"])
-        wire = decode_cbor(bytes.fromhex(loop["cases"][0]["resultCbor"]))
+        wire = parse(bytes.fromhex(loop["cases"][0]["resultCbor"]), AF_CASE)
         with self.assertRaises(ValueError):
-            verify_must_reach(compiled[1], q, cbor(wire))
+            verify_must_reach(compiled[1], q, pack(AF_CASE, wire))
         with self.assertRaisesRegex(ValueError, "does not close"):
-            verify_must_reach(compiled[1], q2, cbor(wire[:-1] + [[wire[-1][0], 1]]))
+            verify_must_reach(compiled[1], q2, pack(AF_CASE, wire[:-1] + [[wire[-1][0], 1]]))
         with self.assertRaisesRegex(ValueError, "not a deadlock"):
-            verify_must_reach(compiled[1], q2, cbor(wire[:-2] + ["deadlock", []]))
+            verify_must_reach(compiled[1], q2, pack(AF_CASE, wire[:-2] + ["deadlock", []]))
 
     def test_report_display_is_bound_to_property_proof_and_names(self):
         compiled = compile_text(CHANNEL)

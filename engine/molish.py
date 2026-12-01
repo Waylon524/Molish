@@ -17,11 +17,11 @@ from author_observe import prepare_observation
 from author_temporal import solve_temporal, verify_temporal
 from conservation import counter_disequality
 from contact_projection import project_contacts
-from finite03 import Engine, cbor
-from molish04 import (CASE_VERSION, applicable_claim_ids, dg, pack, pack_state_query, parse, replay_witness, verify_chain,
+from finite import Engine, cbor
+from molir import (applicable_claim_ids, dg, pack, pack_state_query, parse, replay_witness, verify_chain,
                       verify_closure, verify_conservation, verify_key_conflict, verify_unwritten)
 from molish_version import VERSION
-from solver03 import RuleBindings, bounded
+from solver import RuleBindings, bounded
 from temporal_bindings import HISTORY_OPS
 
 STOP = ("complete", "decisive", "initial limit", "state limit", "check limit", "case byte limit")
@@ -159,9 +159,7 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
         if not any(contact_condition(guard) for guard in model.queries[name][0][1]):
             raise ValueError(f"{name}: contact view requires a visible target condition")
     core, _, _, _, claims = parse(package, 0)
-    decoded_core = parse(core, 0, 3) if binding_targets or model.sources or explain else None
-    binding_engine = Engine(decoded_core) if binding_targets or explain else None
-    core_digest = dg(core)
+    binding_engine = Engine(core) if binding_targets or explain else None
     model_digest = dg(package)
     symbols_digest, symbols = read_symbols(package)
     if symbols != model.symbols():
@@ -204,7 +202,7 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
                for rid, label in zip(field.relations, field.values[1:] or field.values)}
     dynamic = {model.relations[name][0]: name for name in model.dynamic_keys}
 
-    evidence = named_evidence(model, decoded_core, claims, labels)
+    evidence = named_evidence(model, core, claims, labels)
     context_slots = sorted({name for claim in evidence.get("claims", []) for name in claim.get("when", {})})
     claims_by_case = {}
 
@@ -259,13 +257,10 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
                                                        required_initials=required_initials)
             case_engine, verified_cases = verify_temporal(package, query, result)
         else:
-            inner_query = pack_state_query(core_digest, quantifier, target, forbid, limits)
-            query = pack(1, [model_digest, inner_query])
+            query = pack_state_query(model_digest, quantifier, target, forbid, limits)
             decision = bounded(engine, quantifier, target, limits, forbid, stats=stats, compact=not closure_only,
                                all_initials=all_initials, required_initials=required_initials)
-            version = max((CASE_VERSION[kind] for _, kind, _ in decision[3]), default=4)
-            inner_result = pack(2, [core_digest, dg(inner_query), *decision], 3 if version == 4 else version)
-            result = pack(2, [model_digest, dg(query), inner_result], version)
+            result = pack(2, [model_digest, dg(query), *decision])
         verdict, covered, stop, proofs = decision
         output = {"verdict": ("YES", "NO", "UNKNOWN")[verdict], "stop": STOP[stop],
                   "stats": stats, "disabled": disabled, "events": [], "frames": [frame(engine.start[0])],
@@ -298,7 +293,7 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
                     applicable = None
                     if context_slots:
                         if case_id not in claims_by_case:
-                            claims_by_case[case_id] = applicable_claim_ids(decoded_core, claims, states[0])
+                            claims_by_case[case_id] = applicable_claim_ids(core, claims, states[0])
                         row["applicableClaimIds"] = claims_by_case[case_id]
                         row["claimContext"] = {slot: row["frames"][0]["states"][slot] for slot in context_slots}
                         applicable = set(row["applicableClaimIds"])
@@ -697,7 +692,7 @@ def main():
     parser.add_argument("--version", action="version", version=f"Molish {VERSION}")
     commands = parser.add_subparsers(dest="command", required=True)
     add_verify_command(commands)
-    compile_cmd = commands.add_parser("compile", help="write a Molish 0.4 model containing MolIR")
+    compile_cmd = commands.add_parser("compile", help="write a Molish v1.0 model containing MolIR")
     compile_cmd.add_argument("source", type=Path)
     compile_cmd.add_argument("-o", "--output", type=Path, required=True)
     compile_cmd.add_argument("--readouts", type=Path, metavar="FILE",

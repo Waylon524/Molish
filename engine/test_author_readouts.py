@@ -31,7 +31,7 @@ class ExperimentalReadouts(unittest.TestCase):
         baseline = check_queries(self.model, self.package, self.engine, all_initials=True)
         sidecar = load_readouts(READOUTS, self.model, self.engine)
         high, double_mutant, restored = sidecar["readouts"]
-        self.assertEqual(high["values"], {"sample": 3.4, "reference": 1.7})
+        self.assertEqual(high["values"], {"sample": "3.4", "reference": "1.7"})
         self.assertEqual(double_mutant["source"], "Chen2025")
         self.assertEqual(restored["outcome"], "similar")
         self.assertIn("external", restored["reference"])
@@ -109,7 +109,7 @@ class ExperimentalReadouts(unittest.TestCase):
             ({"outcome": "notMeasured"}, "cannot carry measured"),
             ({"figure": ""}, "figure"),
             ({"addedField": True}, "unknown fields"),
-            ({"values": {"sample": True, "reference": 1}}, "finite numbers"),
+            ({"values": {"sample": True, "reference": 1}}, "finite decimal or fraction"),
             ({"values": {"sample": 0, "reference": 1}}, "contradict"),
         ):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, error):

@@ -8,7 +8,7 @@ from author import compile_file
 from author_closure import closure_conditions
 from author_explain import print_explanation
 from molish import check_queries
-from molish04 import pack, parse, verify_closure
+from molir import pack, parse, verify_closure
 from test_author_properties import EXAMPLES, compile_text
 
 
@@ -64,9 +64,7 @@ query conflict = is(Phase, first) & is(Phase, second)
         row = report["queries"]["conflict"]
         query = bytes.fromhex(row["queryCbor"])
         outer = parse(bytes.fromhex(row["resultCbor"]), 2)
-        inner = parse(outer[2], 2, 3)
-        inner[5][0][2].append([[1], [], []])
-        outer[2] = pack(2, inner, 3)
+        outer[5][0][2].append([[1], [], []])
         closure = verify_closure(package, query, pack(2, outer), bytes.fromhex(report["caseId"]))
         self.assertEqual(len(closure), 2)
         view = closure_conditions(engine, engine.start[0], closure, [], [], m.query_conditions["conflict"],

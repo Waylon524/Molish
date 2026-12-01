@@ -3,8 +3,8 @@
 import unittest
 
 from author_threshold import minimum_threshold
-from finite03 import cbor
-from molish04 import dg, replay_witness, verify_closure
+from finite import cbor
+from molir import dg, replay_witness, verify_closure
 from test_author_properties import compile_text
 
 

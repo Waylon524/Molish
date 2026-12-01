@@ -1,7 +1,7 @@
 {
   "version": 1,
   "model": "SubunitReadout",
-  "modelDigest": "fd553334606d40be8bd671ec97ce3cdff33f20e924bb0ddd31bacb85f4abda70",
+  "modelDigest": "86f5b791fd9370bcb94d38d466e0be7d44b62db779859c17b1e81a6fdbe422d1",
   "entities": {
     "Beta1": {"kind": "protein", "taxon": "NCBITaxon:9913", "id": "UniProtKB:P00829"},
     "Beta2": {"kind": "protein", "taxon": "NCBITaxon:9913", "id": "UniProtKB:P00829"}

@@ -5,7 +5,7 @@ from collections import defaultdict
 from author import CONTACT
 from author_closure import print_closure_conditions
 from author_counts import COMPARISONS
-from finite03 import cbor
+from finite import cbor
 from member_count import OP as COUNT_MEMBERS, member_total
 from temporal_bindings import HISTORY_OPS, ground_selector
 

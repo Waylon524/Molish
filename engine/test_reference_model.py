@@ -1,47 +1,9 @@
-"""Frozen pre-v1 certificates and an exhaustive, independent token-transfer model."""
-import hashlib
+"""Exhaustively check the native runtime against an independent finite model."""
 import itertools
-import json
-from pathlib import Path
-import subprocess
-import sys
-import tempfile
 import unittest
 
 from author import AuthorModel
 from molish import check_queries
-
-
-ROOT = Path(__file__).resolve().parents[1]
-FIXTURE = ROOT / "fixtures" / "compat" / "b66c5ba"
-
-
-class ReleaseCompatibility(unittest.TestCase):
-    def verify(self, *args, expected=0):
-        proc = subprocess.run(
-            [sys.executable, str(ROOT / "engine/molish.py"), "verify", *map(str, args)],
-            capture_output=True, text=True,
-        )
-        self.assertEqual(proc.returncode, expected, proc.stdout + proc.stderr)
-
-    def test_pre_v1_report_and_certificates(self):
-        report = FIXTURE / "report.json"
-        self.assertEqual(hashlib.sha256(report.read_bytes()).hexdigest(),
-                         "a5676d52136fbd763038c27bff78af4fb9d37769643b3e30277b2bbcfb2bd0ec")
-        self.verify(report, "--source", FIXTURE / "receptor-ligand.mol", "--legacy")
-        data = json.loads(report.read_bytes())
-        with tempfile.TemporaryDirectory() as temp:
-            model, query, result = [Path(temp) / (name + ".cbor") for name in ("model", "query", "result")]
-            model.write_bytes(bytes.fromhex(data["modelCbor"]))
-            # A one-event witness, a closed state set, and a missing-writer proof.
-            for name in ("r1_active", "r2_active", "unlisted_pair"):
-                with self.subTest(query=name):
-                    row = data["queries"][name]
-                    query.write_bytes(bytes.fromhex(row["queryCbor"]))
-                    result.write_bytes(bytes.fromhex(row["resultCbor"]))
-                    self.verify(result, "--model", model, "--query", query)
-            query.write_bytes(bytes.fromhex(data["queries"]["r1_active"]["queryCbor"]))
-            self.verify(result, "--model", model, "--query", query, expected=2)
 
 
 class IndependentTransferOracle(unittest.TestCase):

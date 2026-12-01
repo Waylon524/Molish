@@ -5,10 +5,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from author import AuthorModel
-from finite03 import Engine
+from finite import Engine
 from molish import check_queries
-from molish04 import pack, parse, project
-from solver03 import RuleBindings, bounded
+from molir import pack, parse, project
+from solver import RuleBindings, bounded
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "author"
 SOURCE = (EXAMPLES / "kinesin-32.mol").read_text(encoding="utf-8")
@@ -38,7 +38,7 @@ class AuthorProperties(unittest.TestCase):
 
         # Same mechanism before specializing the author rules. Meter raw bindings
         # even when an index can rule them out without calling Engine.step().
-        core = parse(parse(package, 0)[0], 0, 3)
+        core = parse(package, 0)[0]
         core[8] = [record for record, _ in model.rules.values()]
         target, _ = model.queries["two_steps"]
         raw = bounded(Engine(core), 0, target, [1, 1024, 100_000, 65536])
@@ -126,7 +126,7 @@ track Other = East, West
 rule wrong_sort(h: Head, a: Station) when next(Other, East, a) -> occupy(h, a)
 """
         model, package, fast = compile_text(source)
-        core = parse(parse(package, 0)[0], 0, 3)
+        core = parse(package, 0)[0]
         core[8] = [record for record, _ in model.rules.values()]
         raw = Engine(core)
         names = {rec[1]: name for name, (rec, _) in model.rules.items()}

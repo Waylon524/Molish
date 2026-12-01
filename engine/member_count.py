@@ -3,7 +3,6 @@
 from operator import eq, ne, lt, le, gt, ge
 
 OP = 12
-VERSION = 11
 COMPARE = (eq, ne, lt, le, gt, ge)
 LOCAL = [2, 0]
 

@@ -4,7 +4,7 @@ Only the joined site parameters become constants. Remaining parameters still
 use the standard MolIR solver and its original binding-check accounting.
 """
 
-from finite03 import C, V, template
+from finite import C, V, template
 
 
 def track_bindings(guards, domains, tracks):

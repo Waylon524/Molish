@@ -1,6 +1,6 @@
 """Finite event histories scoped to one Molish query and its certificate.
 
-Wire 0.9 queries contain [modelDigest, quantifier, target, interventions, limits].
+Temporal queries contain [modelDigest, quantifier, target, interventions, limits].
 Condition 10 counts one event selector and condition 11 matches a subsequence.
 A selector is a list of [0, rule] or [3, rule, binding] alternatives.
 The query deterministically defines the extra finite state needed for its proof.
@@ -10,16 +10,14 @@ from operator import eq, ne, lt, le, gt, ge
 
 from author_counts import event_count_cap
 from event_preconditions import validate_preconditions
-from finite03 import Engine, cbor, make_state
-from member_count import OP as COUNT_MEMBERS, VERSION as MEMBER_VERSION, has_member_count, validate_member_count
-from molish04 import check_closure_states, check_witness_steps, dg, pack, parse
-from solver03 import bounded
-from temporal_bindings import BindingSelector, EVENT_VERSION, FILTERED_COUNT, HISTORY_OPS, LATEST, uses_binding
+from finite import Engine, cbor, make_state
+from member_count import OP as COUNT_MEMBERS, validate_member_count
+from molir import TEMPORAL_QUERY, TEMPORAL_RESULT, check_closure_states, check_witness_steps, dg, pack, parse
+from solver import bounded
+from temporal_bindings import BindingSelector, FILTERED_COUNT, HISTORY_OPS, LATEST, uses_binding
 from unwritten import writer_restrictions
 
 
-VERSION = 9
-BINDING_VERSION = 10
 COMPARISONS = (eq, ne, lt, le, gt, ge)
 
 
@@ -310,7 +308,7 @@ def _read_query(package, body):
             or not isinstance(forbid, list)):
         raise ValueError("TEMPORAL_QUERY")
     core = parse(package, 0)[0]
-    base = Engine(parse(core, 0, 3))
+    base = Engine(core)
     if (not isinstance(target[0], list)
             or any(type(s) is not int or s not in base.sort for s in target[0])
             or not isinstance(target[1], list)
@@ -320,41 +318,24 @@ def _read_query(package, body):
     return (BoundHistoryEngine if uses_binding(target) else HistoryEngine)(base, target)
 
 
-def _query_version(target):
-    if any(g[0] in (FILTERED_COUNT, LATEST) for g in target[1]):
-        return EVENT_VERSION
-    if has_member_count(target):
-        return MEMBER_VERSION
-    return BINDING_VERSION if uses_binding(target) else VERSION
-
-
-def _wire_version(blob, kind):
-    for version in (EVENT_VERSION, MEMBER_VERSION, BINDING_VERSION):
-        if blob.startswith(pack(kind, [], version)[:-1]):
-            return version
-    return VERSION
-
-
 def _read_temporal_wire(package, query):
-    version = _wire_version(query, 1)
-    body = parse(query, 1, version)
+    body = parse(query, TEMPORAL_QUERY)
     engine = _read_query(package, body)
-    if version != _query_version(body[2]):
-        raise ValueError("TEMPORAL_QUERY_VERSION")
-    return version, body, engine
+    if not any(guard[0] in HISTORY_OPS for guard in body[2][1]):
+        raise ValueError("temporal query needs a history condition")
+    return body, engine
 
 
 def verify_temporal_query(package, query):
-    _, body, _ = _read_temporal_wire(package, query)
-    return [dg(parse(package, 0)[0]), *body[1:]]
+    body, _ = _read_temporal_wire(package, query)
+    return body
 
 
 def solve_temporal(package, quantifier, target, forbid, limits, *, stats=None, all_initials=False, compact=False,
                    required_initials=0):
     body = [dg(package), quantifier, target, forbid, limits]
     engine = _read_query(package, body)
-    version = _query_version(target)
-    query = pack(1, body, version)
+    query = pack(TEMPORAL_QUERY, body)
     from temporal_local import prove_local
 
     def local_case(start, remaining):
@@ -363,8 +344,7 @@ def solve_temporal(package, quantifier, target, forbid, limits, *, stats=None, a
     decision = bounded(engine, quantifier, target, limits, forbid, stats=stats,
                        case_initial=engine.biological, all_initials=all_initials, required_initials=required_initials,
                        local_case=local_case if compact else None)
-    result_version = max(version, BINDING_VERSION) if any(case[1] == 6 for case in decision[3]) else version
-    result = pack(2, [body[0], dg(query), *decision], result_version)
+    result = pack(TEMPORAL_RESULT, [body[0], dg(query), *decision])
     return engine, query, result, decision
 
 
@@ -391,11 +371,8 @@ def _check_case(engine, query_body, case):
 
 def verify_temporal(package, query, result):
     """Rebuild all monitors from the bound query, never from search or display output."""
-    version, body, engine = _read_temporal_wire(package, query)
-    result_version = _wire_version(result, 2)
-    payload = parse(result, 2, result_version)
-    if result_version != version and (version, result_version) != (VERSION, BINDING_VERSION):
-        raise ValueError("TEMPORAL_RESULT_VERSION")
+    body, engine = _read_temporal_wire(package, query)
+    payload = parse(result, TEMPORAL_RESULT)
     if not isinstance(payload, list) or len(payload) != 6 or payload[:2] != [dg(package), dg(query)]:
         raise ValueError("TEMPORAL_RESULT_BINDING")
     _, _, verdict, covered, stop, cases = payload
@@ -407,7 +384,7 @@ def verify_temporal(package, query, result):
     checked = {}
     outcomes = set()
     certified_states = local_checks = 0
-    kinds = (0, 1, 6) if result_version >= BINDING_VERSION else (0, 1)
+    kinds = (0, 1, 6)
     for case in cases:
         if not isinstance(case, list) or len(case) != 3 or case[1] not in kinds:
             raise ValueError("TEMPORAL_CASE")

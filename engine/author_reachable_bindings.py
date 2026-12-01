@@ -5,8 +5,8 @@ from itertools import product
 from math import prod
 
 from author import unique
-from finite03 import cbor
-from molish04 import dg
+from finite import cbor
+from molir import dg
 
 
 def specialize_guard(guard, terms):

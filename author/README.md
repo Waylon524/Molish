@@ -1,6 +1,6 @@
 # Molish 作者语言
 
-用名称声明实体、位点、局部规则和可达性查询。Molish v1.0 编译器生成 0.4 格式的模型封包，其中嵌入 MolIR 0.3 有限状态核心。肯定结果可重放每一步事件和增量。对否定结果，`verify_key_conflict` 检查查询条件是否在同一关系键上冲突，`verify_unwritten` 检查目标条件是否缺少允许的写入，`verify_chain` 沿规则前提核查下游目标为何不可达，`verify_conservation` 核查规则是否保持计数等式，`verify_closure` 核查包含初态、排除目标且对后继封闭的状态集合。
+用名称声明实体、位点、局部规则和可达性查询。Molish v1.0 编译器将 MolIR 直接写入模型包。肯定结果可重放每一步事件和增量。对否定结果，`verify_key_conflict` 检查查询条件是否在同一关系键上冲突，`verify_unwritten` 检查目标条件是否缺少允许的写入，`verify_chain` 沿规则前提核查下游目标为何不可达，`verify_conservation` 核查规则是否保持计数等式，`verify_closure` 核查包含初态、排除目标且对后继封闭的状态集合。
 
 ## 编译与运行
 
@@ -187,7 +187,7 @@ python3 engine/molish.py check examples/author/channel-gating.mol -o /tmp/channe
 python3 engine/molish.py check examples/author/channel-gating.mol --closure-only -o /tmp/channel-closure.json
 ```
 
-JSON 中的 `unreachableChain.steps` 按依赖顺序排列。起点解释某个条件为什么始终为假，后续步骤列出能产生该条件的每一条候选规则。`writers[].blockedBy` 引用此前已核查的步骤（从 0 起算），`arguments` 给出由目标写入确定的实体，`null` 表示覆盖该参数的所有允许取值。多个初态分别核查。用 `engine/molish04.py` 中的 `verify_chain(model, query, result, case_id)` 可以从 CBOR 包及初态摘要重建推理。若加入一条真正可达的绕行规则，重新求解就会给出见证。
+JSON 中的 `unreachableChain.steps` 按依赖顺序排列。起点解释某个条件为什么始终为假，后续步骤列出能产生该条件的每一条候选规则。`writers[].blockedBy` 引用此前已核查的步骤（从 0 起算），`arguments` 给出由目标写入确定的实体，`null` 表示覆盖该参数的所有允许取值。多个初态分别核查。用 `engine/molir.py` 中的 `verify_chain(model, query, result, case_id)` 可以从 CBOR 包及初态摘要重建推理。若加入一条真正可达的绕行规则，重新求解就会给出见证。
 
 | 查询 | 原闭包结果包 | 推理链结果包 | 推理链的证明字段 |
 | --- | ---: | ---: | ---: |
@@ -284,7 +284,7 @@ python3 engine/molish.py check examples/author/channel-gating.mol \
 
 `--must-reach` 读取普通查询中的**当前状态目标**和干预，检查从每个显式初态出发的每条极大运行。极大运行可能无限，也可能停在没有后继的死锁。初态已经满足目标即成功。参数化目标在所到状态中存在一个满足条件的绑定即可。分析采用无公平性语义，持续可执行的规则可以被其他事件一直推迟。
 
-上述三问分别得到循环反例、必达证明和死锁反例。循环反例记录可重复的规则序列和循环入口。必达证明列出目标外状态的顺序，验证器检查每个后继都会进入目标或严格降低顺序中的位置，并排除目标外死锁。某初态的反例就能否定全称命题。若尚未找到反例且预算不足，返回 `UNKNOWN`。用 `author_eventual.verify_must_reach_report(model_bytes, analysis)` 可重新核查报告的证明与初态覆盖。[证书规范](../engine/Molish-0.4-spec.md)
+上述三问分别得到循环反例、必达证明和死锁反例。循环反例记录可重复的规则序列和循环入口。必达证明列出目标外状态的顺序，验证器检查每个后继都会进入目标或严格降低顺序中的位置，并排除目标外死锁。某初态的反例就能否定全称命题。若尚未找到反例且预算不足，返回 `UNKNOWN`。用 `author_eventual.verify_must_reach_report(model_bytes, analysis)` 可重新核查报告的证明与初态覆盖。[证书规范](../engine/Molish-v1.0-spec.md)
 
 ### 用清单重跑一组研究问题
 
@@ -400,7 +400,7 @@ python3 engine/molish.py check examples/author/npq-literature/psbs.mol \
 
 ### 用实测值生成模型初态
 
-当规则或查询需要使用实测数值时，可把读数文件切换到 `version: 2`。在 `readouts` 中给每个原始读数一个稳定的 `id`，填写出处、单位 `unit` 和参照系 `frame`。单项实测值使用 `outcome: "measured"` 和 `values.sample`。在 `inputs` 中声明从哪个端点取值、在哪些初态写入哪个只读计数器。例如，下面一项以同一参照系中的两个角位置计算相对角，把度换算为十分之一度。
+v1.0 读数文件使用 `version: 1`。需要将实测数值用作规则或查询输入时，可以声明 `inputs`。在 `readouts` 中给每个原始读数一个稳定的 `id`，填写出处、单位 `unit` 和参照系 `frame`。单项实测值使用 `outcome: "measured"` 和 `values.sample`。在 `inputs` 中声明从哪个端点取值、在哪些初态写入哪个只读计数器。例如，下面一项以同一参照系中的两个角位置计算相对角，把度换算为十分之一度。
 
 ```json
 {"counter":"AngleC","whenInitial":"all","take":"C.sample","minus":"A.sample","unit":"degree","frame":"Fo_subunit_a_with_A_zero","targetUnit":"tenth_degree","scale":"10"}
@@ -584,7 +584,7 @@ python3 engine/molish.py check examples/author/compartment-transfer.mol --closur
 
 ## 名称、证书与模型摘要
 
-编译器将名称映射以确定性 CBOR 内嵌在模型封包的来源记录中，使用已有的内容锁绑定其 SHA-256。模型、查询和结果沿用现有的摘要绑定。用 `symbols` 读取已导出的模型包时会核对内容锁，并输出 `modelDigest`、`symbolsDigest` 和解码后的映射。实体编号与实体名称已保存在包内 MolIR 的实体表中。旧包和证书仍可用原模型核查；要核对作者枚举名称需从原 `.mol` 重新编译。
+编译器将名称映射以确定性 CBOR 内嵌在模型封包的来源记录中，使用已有的内容锁绑定其 SHA-256。模型、查询和结果沿用现有的摘要绑定。用 `symbols` 读取已导出的模型包时会核对内容锁，并输出 `modelDigest`、`symbolsDigest` 和解码后的映射。实体编号与实体名称已保存在包内 MolIR 的实体表中。
 
 映射包括类型组、固定槽的有序值名、分组状态的值名及关系编号、作者规则及其参数名。每条作者规则列出对应的机器规则 ID；遇到轨道展开，也记录如何从机器绑定重建作者参数。有序值名决定机器码的含义，对调名称会改变摘要。初值只属于机制数据，单独改变初值会改变模型摘要并保留名称映射摘要。查询、注释和场景均不写入映射。规则声明了未使用的参数时，`check` 会在诊断中标出它。
 
@@ -609,7 +609,7 @@ python3 engine/molish.py check examples/author/protein-processing-32.mol
 
 ## 选择轨迹视图
 
-普通 `check` 返回完整见证。分析接触变化时，在命令行用 `--contacts QUERY` 指定查询，多个查询可重复传入该选项。迁移旧模型时，删除源文件中的 `project QUERY onto contacts` 行。
+普通 `check` 返回完整见证。分析接触变化时，在命令行用 `--contacts QUERY` 指定查询，多个查询可重复传入该选项。
 
 ```sh
 python3 engine/molish.py check examples/author/competitive-inhibition.mol --contacts recovery -o /tmp/enzyme.json

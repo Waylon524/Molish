@@ -4,7 +4,7 @@ import unittest
 
 from author_temporal import verify_temporal, verify_temporal_case
 from molish import check_queries
-from molish04 import pack, parse
+from molir import TEMPORAL_QUERY, TEMPORAL_RESULT, pack, parse
 from test_author_properties import EXAMPLES, compile_text
 
 
@@ -24,12 +24,12 @@ query global = sequence handoff then conjugate without conjugate(SumoA, Ubc9A), 
         self.assertEqual(report["comparisons"][0]["verdicts"], ["YES", "NO"])
         self.assertTrue(report["queries"]["blocked"]["closureConditions"]["complete"])
         query, proof = (bytes.fromhex(result[k]) for k in ("queryCbor", "resultCbor"))
-        raw = parse(proof, 2, 10)
+        raw = parse(proof, TEMPORAL_RESULT)
         raw[5][0][2][1][0] = compiled[0].entities["SumoB"][0]
         with self.assertRaisesRegex(ValueError, "GOAL"):
-            verify_temporal(compiled[1], query, pack(2, raw, 10))
-        with self.assertRaisesRegex(ValueError, "VERSION"):
-            verify_temporal(compiled[1], pack(1, parse(query, 1, 10), 9), proof)
+            verify_temporal(compiled[1], query, pack(TEMPORAL_RESULT, raw))
+        with self.assertRaisesRegex(ValueError, "temporal condition|ENVELOPE"):
+            verify_temporal(compiled[1], pack(1, parse(query, TEMPORAL_QUERY)), proof)
         with self.assertRaisesRegex(ValueError, "belong to Modifier"):
             compile_text(source + "query wrong(p: CarrierSite) = occurs handoff(p, Ubc9A) >= 1")
 
@@ -62,11 +62,11 @@ query late(y: Cargo) = sequence start then end(y, A)
         self.assertEqual(states[1][3], ((0, 1, (model.entities["A"][0],)),))
         failed = report["queries"]["duplicate"]
         q = bytes.fromhex(failed["queryCbor"])
-        forged = parse(bytes.fromhex(failed["resultCbor"]), 2, 10)
+        forged = parse(bytes.fromhex(failed["resultCbor"]), TEMPORAL_RESULT)
         for state in forged[5][0][2]:
             state[3] = []
         with self.assertRaisesRegex(ValueError, "CLOSURE_EDGE"):
-            verify_temporal(package, q, pack(2, forged, 10))
+            verify_temporal(package, q, pack(TEMPORAL_RESULT, forged))
 
     def test_specialized_track_binds_even_when_event_operand_is_a_rule_constant(self):
         source = (EXAMPLES / "kinesin.mol").read_text().split("\nquery ", 1)[0] + """

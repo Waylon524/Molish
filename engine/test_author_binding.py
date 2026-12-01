@@ -3,9 +3,9 @@
 import unittest
 
 from author_symbols import read_symbols
-from finite03 import V
+from finite import V
 from molish import check_queries
-from molish04 import get_case, pack, parse
+from molir import get_case, pack, parse
 from test_author_properties import EXAMPLES, compile_text
 
 

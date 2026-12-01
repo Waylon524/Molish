@@ -3,9 +3,9 @@
 from copy import copy
 from math import prod
 
-from finite03 import cbor, head, make_state
-from molish04 import check_closure_states
-from solver03 import bounded
+from finite import cbor, head, make_state
+from molir import check_closure_states
+from solver import bounded
 from temporal_bindings import FILTERED_COUNT, LATEST
 
 

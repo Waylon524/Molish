@@ -5,8 +5,8 @@ from dataclasses import replace
 from author import unique
 from author_counts import natural
 from author_readouts import exact_value
-from finite03 import cbor
-from molish04 import dg
+from finite import cbor
+from molir import dg
 
 
 def threshold_family(model, zero, one, maximum):

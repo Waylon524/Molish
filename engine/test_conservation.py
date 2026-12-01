@@ -1,9 +1,9 @@
 import unittest
 
-from finite03 import cbor
+from finite import cbor
 from molish import check_queries
-from molish04 import dg, pack, parse, replay_witness, verify_closure, verify_conservation
-from solver03 import bounded
+from molir import dg, pack, parse, replay_witness, verify_closure, verify_conservation
+from solver import bounded
 from test_author_properties import EXAMPLES, compile_text
 
 
@@ -15,16 +15,16 @@ def wire(row):
     return bytes.fromhex(row["queryCbor"]), bytes.fromhex(row["resultCbor"])
 
 
-def claimed_result(model, query, start, index=0, version=8):
-    inner = [dg(parse(model, 0)[0]), dg(parse(query, 1)[1]), 1, 1, 0, [[start, 5, index]]]
-    return pack(2, [dg(model), dg(query), pack(2, inner, version)], version)
+def claimed_result(model, query, start, index=0, case_kind=5):
+    return pack(2, [dg(model), dg(query), 1, 1, 0, [[start, case_kind, index]]])
+
 
 
 class Conservation(unittest.TestCase):
     def test_examples_and_wire_sizes(self):
         for name, old_bytes, new_bytes, old_states, checks in [
-            ("resource-pool", 221, 186, 5, 4), ("dimerization", 283, 176, 17, 3),
-            ("compartment-transfer", 166, 178, 1024, 5),
+            ("resource-pool", 139, 104, 5, 4), ("dimerization", 201, 94, 17, 3),
+            ("compartment-transfer", 84, 96, 1024, 5),
         ]:
             with self.subTest(model=name):
                 model, package, engine = compiled = compile_text(source(name))
@@ -58,7 +58,7 @@ class Conservation(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "CONSERVATION_CONDITION"):
                 verify_conservation(compiled[1], query, claimed_result(compiled[1], query, start, invalid), case)
         with self.assertRaisesRegex(ValueError, "RESULT_CASE_KIND"):
-            verify_conservation(compiled[1], query, claimed_result(compiled[1], query, start, version=7), case)
+            verify_conservation(compiled[1], query, claimed_result(compiled[1], query, start, case_kind=7), case)
 
         mutated = compile_text(original.replace("decrease Mono by 2", "decrease Mono by 1"))
         bad = check_queries(*mutated)["invariants"]["conserved"]
@@ -139,8 +139,8 @@ query equal = 1 + A == B
         with self.assertRaisesRegex(ValueError, "INITIAL"):
             verify_conservation(package, query, claimed_result(package, query, unknown), dg(cbor(unknown)))
         for limits in ([1, 1, 2, case_bytes], [1, 1, 3, case_bytes - 1]):
-            body = parse(parse(query, 1)[1], 1, 3)
+            body = parse(query, 1)
             body[4] = limits
-            small_query = pack(1, [dg(package), pack(1, body, 3)])
+            small_query = pack(1, body)
             with self.assertRaisesRegex(ValueError, "CONSERVATION_BUDGET"):
                 verify_conservation(package, small_query, claimed_result(package, small_query, good), dg(cbor(good)))

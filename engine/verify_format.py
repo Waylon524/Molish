@@ -2,10 +2,10 @@ from copy import deepcopy
 from pathlib import Path
 import json
 
-from finite03 import C, Engine, adds, cbor, cmp, drops, has, num, skel, template
-from molish04 import (
+from finite import C, Engine, adds, cbor, cmp, drops, has, num, skel, template
+from molir import (
     assemble, claim_ids, detail, dg, eligibility, locked, make_query, make_result,
-    model04, pack, parse, project, snapshot, submit, verify_query, verify_view,
+    model_package, pack, parse, project, snapshot, submit, verify_query, verify_view,
 )
 
 checked=[]
@@ -48,9 +48,9 @@ roots=[[1,rootlock,[[1,1],[2,1]]],[2,rootlock,[[1,2],[2,2]]]]
 sel=[[1,[5],12,[[1,12]]]]
 basecore=core()
 finecore=core(True)
-coarse=model04(basecore,roots,sources=src,claims=cl)
-detailed=model04(basecore,roots,sel,src,cl)
-fmodel=model04(finecore,roots,sel,src,cl)
+coarse=model_package(basecore,roots,sources=src,claims=cl)
+detailed=model_package(basecore,roots,sel,src,cl)
+fmodel=model_package(finecore,roots,sel,src,cl)
 a,active,_=assemble(coarse,{rootlock[3]:root})
 ck("independent root instances share one lock",active[1,()][0]==1 and active[2,()][0]==2 and roots[0][1]==roots[1][1] and roots[0][2][-1]!=roots[1][2][-1])
 ck("only selected definitions are needed",len(active)==2)
@@ -62,12 +62,12 @@ ck("selected child is required",reject(lambda:assemble(detailed,{rootlock[3]:roo
 ck("definition content hash mismatch",reject(lambda:assemble(detailed,{rootlock[3]:root,childlock[3]:child+b"\x00"}),"DEFINITION_DIGEST"))
 badroot=[row[:] for row in roots]
 badroot[0]=[1,[*rootlock[:2],"2",rootlock[3]],roots[0][2]]
-ck("version metadata mismatch",reject(lambda:assemble(model04(basecore,badroot),catalog),"DEFINITION_IDENTITY"))
-ck("bad port role",reject(lambda:assemble(model04(basecore,roots,[[1,[5],12,[[1,10]]]]),catalog),"PORT_TYPE"))
-ck("parts cannot reuse root entity ID",reject(lambda:assemble(model04(basecore,roots,[[1,[5],2,[[1,2]]]]),catalog),"DUPLICATE_INSTANCE"))
-ck("missing expansion parent rejected",reject(lambda:assemble(model04(basecore,roots,[[1,[5,6],12,[[1,12]]]]),catalog),"PARENT_NOT_SELECTED"))
+ck("version metadata mismatch",reject(lambda:assemble(model_package(basecore,badroot),catalog),"DEFINITION_IDENTITY"))
+ck("bad port role",reject(lambda:assemble(model_package(basecore,roots,[[1,[5],12,[[1,10]]]]),catalog),"PORT_TYPE"))
+ck("parts cannot reuse root entity ID",reject(lambda:assemble(model_package(basecore,roots,[[1,[5],2,[[1,2]]]]),catalog),"DUPLICATE_INSTANCE"))
+ck("missing expansion parent rejected",reject(lambda:assemble(model_package(basecore,roots,[[1,[5,6],12,[[1,12]]]]),catalog),"PARENT_NOT_SELECTED"))
 alt,altbytes=locked("complex",3,[[1,0,[3]],[2,2,[unit,1]]],[])
-ck("conflicting lock for same publisher identity",reject(lambda:assemble(model04(basecore,[roots[0],[2,alt,roots[1][2]]]),{**catalog,alt[3]:altbytes}),"LOCK_CONFLICT"))
+ck("conflicting lock for same publisher identity",reject(lambda:assemble(model_package(basecore,[roots[0],[2,alt,roots[1][2]]]),{**catalog,alt[3]:altbytes}),"LOCK_CONFLICT"))
 
 ce=Engine(basecore);fe=Engine(finecore)
 target=[[],[has(1,C(1),C(11))]]
@@ -78,11 +78,11 @@ ck("coarse executes independently of absent detail",len(cwin[1])==1 and len(fwin
 ck("conflicting claims preserved within context A",claim_ids(coarse,ce.start[0])==[1,2])
 ck("claims filtered in context B",claim_ids(coarse,ce.start[1])==[3])
 ck("locked source bytes verified and changed bytes rejected",assemble(coarse,catalog,{2:b"fixture data"})[2][2]==1 and reject(lambda:assemble(coarse,catalog,{2:b"altered"}),"SOURCE_DIGEST"))
-ck("typed invalid claim target rejected",reject(lambda:assemble(model04(basecore,roots,sources=src,claims=[[1,1,2,[2,1,[1,12]],0]]),catalog),"CLAIM_TARGET"))
+ck("typed invalid claim target rejected",reject(lambda:assemble(model_package(basecore,roots,sources=src,claims=[[1,1,2,[2,1,[1,12]],0]]),catalog),"CLAIM_TARGET"))
 ck("AI proposal binds new validated candidate",submit(coarse,pack(7,[dg(coarse),3,detailed]),catalog)==dg(detailed))
 ck("stale proposal base rejected",reject(lambda:submit(detailed,pack(7,[dg(coarse),3,detailed]),catalog),"BASE_BINDING"))
 ck("AI proposal source must be AI",reject(lambda:submit(coarse,pack(7,[dg(coarse),1,detailed]),catalog),"AI_ORIGIN"))
-ck("inner and outer digests both checked",reject(lambda:verify_query(coarse,pack(1,[dg(coarse),parse(fq,1)[1]])),"QUERY_BINDING"))
+ck("query cannot bind another model",reject(lambda:verify_query(coarse,fq),"QUERY_BINDING"))
 ck("expansion invalidates outer query binding",reject(lambda:verify_query(detailed,q),"QUERY_BINDING"))
 
 fr=make_result(fmodel,fq,fe.start[0],fwin[1])
@@ -103,7 +103,7 @@ cqold=make_query(coarse,[[],[has(1,C(1),C(10))]])
 ck("coarse target is separately checked",reject(lambda:project(fmodel,fq,fr,coarse,cqold,pack(6,[fb,[dg(coarse),dg(cqold)],mp,events])),"COARSE_GOAL"))
 badcore=deepcopy(basecore)
 badcore[8][0][3]=sorted([has(1,C(1),C(10)),cmp(0,gate,zero)])
-badcoarse=model04(badcore,roots,sources=src,claims=cl)
+badcoarse=model_package(badcore,roots,sources=src,claims=cl)
 bq=make_query(badcoarse,target)
 ck("mapping cannot bypass coarse model guard",reject(lambda:project(fmodel,fq,fr,badcoarse,bq,pack(6,[fb,[dg(badcoarse),dg(bq)],mp,events])),"COARSE_STEP"))
 ck("wrong projection binding rejected",reject(lambda:project(fmodel,fq,fr,coarse,q,pack(6,[fb,[dg(detailed),dg(q)],mp,events])),"PROJECTION_BINDING"))
@@ -116,9 +116,9 @@ badview=pack(4,[dg(coarse),dg(q),dg(cr),cid,assets,[1,[[0,200],[1,100]]]])
 ck("invalid visual schedule rejected",reject(lambda:verify_view(coarse,q,cr,badview),"SCHEDULE"))
 ck("orphan visual asset rejected",reject(lambda:verify_view(coarse,q,cr,pack(4,[dg(coarse),dg(q),dg(cr),cid,[[1,99,dg(b"asset"),"asset:example"]],[0]])),"VIEW_ASSET"))
 ck("replay rejects old digest paired with new model",reject(lambda:verify_view(detailed,q,cr,view),"VIEW_BINDING"))
-each_raw=parse(parse(q,1)[1],1,3)
+each_raw=parse(q,1)
 each_raw[1]=1
-eq=pack(1,[dg(coarse),pack(1,each_raw,3)])
+eq=pack(1,each_raw)
 pr=make_result(coarse,eq,ce.start[0],cwin[1],aggregate=2)
 pres=pack(4,[dg(coarse),dg(eq),dg(pr),cid,[],[0]])
 ck("verified case from overall UNKNOWN can play",verify_view(coarse,eq,pr,pres)[1]==2)
@@ -145,14 +145,14 @@ ck("noncanonical amount rejected",reject(lambda:eligibility(coarse,req(law,amoun
 
 mini_core=skel([1],counter=[[1,1,"count",2,0]],initial=[([],[0])])
 ref,defn=locked("minimal",3,[[1,0,[3]]])
-minimal=model04(mini_core,[[1,ref,[[1,1]]]])
+minimal=model_package(mini_core,[[1,ref,[[1,1]]]])
 mquery=make_query(minimal,[[],[cmp(0,num("count",terms=[[1,1]]),num("count"))]])
-ck("published vectors decode and assemble",assemble(minimal,{ref[3]:defn})[1][1,()][0]==1 and verify_query(minimal,mquery)[0]==dg(parse(minimal,0)[0]))
+ck("published vectors decode and assemble",assemble(minimal,{ref[3]:defn})[1][1,()][0]==1 and verify_query(minimal,mquery)[0]==dg(minimal))
 ck("trailing bytes rejected",reject(lambda:parse(minimal+b"\x00",0),"ENVELOPE"))
-ck("wrong 0.4 frame version rejected",reject(lambda:parse(pack(0,parse(minimal,0),3),0),"ENVELOPE"))
+ck("unsupported format rejected",reject(lambda:parse(cbor(["Molish",0,4,0,parse(minimal,0)]),0),"ENVELOPE"))
 ck("nonminimal integer rejected",reject(lambda:parse(minimal[:8]+b"\x18"+minimal[8:],0),"NON_CANONICAL"))
 
-text = Path(__file__).with_name("Molish-0.4-spec.md").read_text()
+text = Path(__file__).with_name("Molish-v1.0-spec.md").read_text()
 vectors="\n".join(f"{n} ({len(b)} bytes) {b.hex()}\nSHA-256 {dg(b).hex()}" for n,b in
                   [("definition",defn),("model",minimal),("query",mquery)])
 assert vectors in text

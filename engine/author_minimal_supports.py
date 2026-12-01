@@ -8,8 +8,8 @@ from author import unique
 from author_compare import covers, restriction_set
 from author_minimal_blocks import evaluation, next_subsets
 from author_reachable_bindings import specialize_guard
-from finite03 import cbor
-from molish04 import dg
+from finite import cbor
+from molir import dg
 
 
 def minimal_supports(model, package, engine, request, *, budget, max_checks, max_initials=None, closure_only=False):

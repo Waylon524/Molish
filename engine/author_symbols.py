@@ -1,18 +1,17 @@
-"""The author name map is an inline, content-locked Molish 0.4 source."""
+"""The author name map is an inline, content-locked Molish v1.0 source."""
 
 import base64
 
-from finite03 import cbor
-from molish04 import decode_cbor, dg, parse
+from finite import cbor
+from molir import decode_cbor, dg, parse
 
 PREFIX = "data:application/vnd.molish.symbols+cbor;base64,"
-V1 = ("version", "groups", "slots", "fields", "rules")
-SECTIONS = {1: V1, 2: (*V1, "relations"), 3: (*V1, "relations", "counters")}
+SECTIONS = ("version", "groups", "slots", "fields", "rules", "relations", "counters")
 
 
 def symbol_source(model_name, symbols):
     version = symbols["version"]
-    data = cbor([symbols[key] for key in SECTIONS[version]])
+    data = cbor([symbols[key] for key in SECTIONS])
     locator = PREFIX + base64.b64encode(data).decode("ascii")
     return [1, 3, "Molish author", model_name, str(version), locator, [1, dg(data)]]
 
@@ -27,9 +26,8 @@ def read_symbols(package):
     if source[6] != [1, digest]:
         raise ValueError("author name map digest mismatch")
     rows = decode_cbor(data)
-    if not isinstance(rows, list) or not rows or type(rows[0]) is not int or rows[0] not in SECTIONS:
+    if not isinstance(rows, list) or not rows or type(rows[0]) is not int or rows[0] != 1 or source[4] != "1":
         raise ValueError("unsupported author name map version")
-    sections = SECTIONS[rows[0]]
-    if len(rows) != len(sections):
+    if len(rows) != len(SECTIONS):
         raise ValueError("invalid author name map sections")
-    return digest, dict(zip(sections, rows))
+    return digest, dict(zip(SECTIONS, rows))

@@ -1,21 +1,30 @@
 from hashlib import sha256
 from math import gcd
 from conservation import counter_disequality, preserving_rules
-from finite03 import Engine, cbor, make_state
+from finite import Engine, cbor, make_state
 from key_conflict import check_key_conflict
-from member_count import OP as COUNT_MEMBERS, VERSION as MEMBER_VERSION, has_member_count, validate_member_count
-from temporal_bindings import EVENT_VERSION, HISTORY_OPS
+from member_count import OP as COUNT_MEMBERS, has_member_count, validate_member_count
+from temporal_bindings import HISTORY_OPS
 from unwritten import WriterIndex, writer_restrictions
 from proof_chain import check_chain
 
-# Earliest outer result format that supports each case kind.
-CASE_VERSION = {0: 4, 1: 4, 2: 5, 3: 6, 4: 7, 5: 8}
+TEMPORAL_QUERY = 10
+TEMPORAL_RESULT = 11
+AF_QUERY = 12
+AF_CASE = 13
+STORY = 14
 
-def pack(kind,body,v=4):return cbor(["Molish",0,v,kind,body])
-def dg(x):return sha256(x).digest()
 
-# All canonical query envelopes start with this array header and four fixed items.
-TEMPORAL_QUERY_PREFIX = tuple(pack(1, [], version)[:-1] for version in (9, 10, MEMBER_VERSION, EVENT_VERSION))
+def pack(kind, body):
+    return cbor(["Molish", 1, 0, kind, body])
+
+
+def dg(data):
+    return sha256(data).digest()
+
+
+TEMPORAL_QUERY_PREFIX = pack(TEMPORAL_QUERY, [])[:-1]
+
 
 def decode_cbor(blob):
     pos=0
@@ -37,21 +46,23 @@ def decode_cbor(blob):
     if pos!=len(blob):raise ValueError("ENVELOPE")
     return a
 
-def parse(blob,kind,v=4):
-    return envelope_body(decode_cbor(blob),kind,v)
-
-def envelope_body(a,kind,v):
-    if not isinstance(a, list) or len(a)!=5 or a[:4]!=["Molish",0,v,kind]:
+def parse(blob, kind):
+    record = decode_cbor(blob)
+    if not isinstance(record, list) or len(record) != 5 or record[:4] != ["Molish", 1, 0, kind]:
         raise ValueError("ENVELOPE")
-    return a[4]
+    body = record[4]
+    if kind == 0 and (not isinstance(body, list) or len(body) != 5 or
+                      not isinstance(body[0], list) or len(body[0]) != 9):
+        raise ValueError("invalid MolIR model")
+    return body
+
 
 def locked(key,level,ports=(),parts=(),version="1"):
     b=pack(3,["mol.test",key,version,level,list(ports),list(parts)])
     return ["mol.test",key,version,dg(b)],b
 
 def assemble(blob,catalog,source_payloads=None):
-    c,roots,expansions,sources,claims=parse(blob,0)
-    core=parse(c,0,3)
+    core,roots,expansions,sources,claims=parse(blob,0)
     ent={e[0]:e[1] for e in core[0][0]}
     dom={v[0]:v[1]+1 for v in core[0][1]}
     slots={i:[mode,dom.get(d,0)] for i,e,n,d,mode in core[0][2]}
@@ -111,57 +122,51 @@ def detail(active,root,path):
     try:return active[root,tuple(path)][0]
     except KeyError:raise ValueError("DETAIL_NOT_SELECTED") from None
 
-def model04(core,roots=(),expanded=(),sources=(),claims=()):
-    return pack(0,[pack(0,core,3),list(roots),list(expanded),list(sources),list(claims)])
+def model_package(core,roots=(),expanded=(),sources=(),claims=()):
+    return pack(0,[core,list(roots),list(expanded),list(sources),list(claims)])
 def make_query(m,target,forbid=()):
-    core=parse(m,0)[0]
-    return pack(1,[dg(m),pack_state_query(dg(core),0,target,list(forbid),[24,512,3000,4096])])
+    return pack_state_query(dg(m), 0, target, list(forbid), [24, 512, 3000, 4096])
 
-def pack_state_query(core_digest, quantifier, target, forbid, limits):
-    version = MEMBER_VERSION if has_member_count(target) else 3
-    return pack(1, [core_digest, quantifier, target, forbid, limits], version)
 
-def verify_query(m,q):
+def pack_state_query(model_digest, quantifier, target, forbid, limits):
+    return pack(1, [model_digest, quantifier, target, forbid, limits])
+
+
+def verify_query(m, q):
     if q.startswith(TEMPORAL_QUERY_PREFIX):
         from author_temporal import verify_temporal_query
         return verify_temporal_query(m, q)
-    mb,qb=parse(q,1);c=parse(m,0)[0]
-    version = MEMBER_VERSION if qb.startswith(pack(1, [], MEMBER_VERSION)[:-1]) else 3
-    body = parse(qb, 1, version)
-    if mb!=dg(m) or body[0]!=dg(c):raise ValueError("QUERY_BINDING")
-    if any(g[0] in HISTORY_OPS for g in body[2][1]):
-        raise ValueError("TEMPORAL_QUERY_VERSION")
-    if has_member_count(body[2]) != (version == MEMBER_VERSION):
-        raise ValueError("MEMBER_QUERY_VERSION")
-    if version == MEMBER_VERSION:
-        engine = Engine(parse(c, 0, 3))
-        for guard in body[2][1]:
+    model_id, quantifier, target, forbidden, limits = parse(q, 1)
+    if model_id != dg(m):
+        raise ValueError("QUERY_BINDING")
+    core = parse(m, 0)[0]
+    if any(guard[0] in HISTORY_OPS for guard in target[1]):
+        raise ValueError("temporal condition in state query")
+    if has_member_count(target):
+        engine = Engine(core)
+        for guard in target[1]:
             if guard[0] == COUNT_MEMBERS:
-                validate_member_count(engine, body[2][0], guard)
-    return body
+                validate_member_count(engine, target[0], guard)
+    return [model_id, quantifier, target, forbidden, limits]
 
-def make_result(m,q,start,events,target_binding=(),aggregate=0):
-    nested=parse(q,1)[1]
-    payload=[dg(parse(m,0)[0]),dg(nested),aggregate,int(aggregate==0),0 if aggregate==0 else 4,
-             [[start,0,[events,list(target_binding)]]]]
-    return pack(2,[dg(m),dg(q),pack(2,payload,3)])
+
+def make_result(m, q, start, events, target_binding=(), aggregate=0):
+    return pack(2, [dg(m), dg(q), aggregate, int(aggregate == 0), 0 if aggregate == 0 else 4,
+                    [[start, 0, [events, list(target_binding)]]]])
+
+
 def result_case(m, q, r, wanted):
-    qq=verify_query(m,q)
-    envelope = decode_cbor(r)
-    version = envelope[2] if isinstance(envelope, list) and len(envelope) == 5 else None
-    if version not in CASE_VERSION.values():
-        raise ValueError("ENVELOPE")
-    mb,qb,res=envelope_body(envelope,2,version)
-    parsed=parse(res,2,3 if version == 4 else version)
-    if mb!=dg(m) or qb!=dg(q) or parsed[0]!=qq[0] or parsed[1]!=dg(parse(q,1)[1]):
+    question = verify_query(m, q)
+    model_id, query_id, verdict, _, _, cases = parse(r, 2)
+    if model_id != dg(m) or query_id != dg(q):
         raise ValueError("RESULT_BINDING")
-    kinds = [kind for kind, minimum in CASE_VERSION.items() if minimum <= version]
-    if any(not isinstance(case, list) or len(case) != 3 or case[1] not in kinds for case in parsed[5]):
+    if any(not isinstance(case, list) or len(case) != 3 or case[1] not in range(6) for case in cases):
         raise ValueError("RESULT_CASE_KIND")
-    cases=[(a,b,c) for a,b,c in parsed[5] if dg(cbor(a))==wanted]
-    if len(cases)!=1:
+    matches = [case for case in cases if dg(cbor(case[0])) == wanted]
+    if len(matches) != 1:
         raise ValueError("NO_WITNESS")
-    return qq, parsed[2], cases[0]
+    return question, verdict, matches[0]
+
 
 def get_case(m,q,r,wanted):
     states, events, verdict, _ = replay_witness(m, q, r, wanted)
@@ -179,7 +184,7 @@ def replay_witness(m,q,r,wanted):
     if kind != 0:
         raise ValueError("NO_WITNESS")
     events, goalbind = proof
-    engine = Engine(parse(parse(m, 0)[0], 0, 3))
+    engine = Engine(parse(m, 0)[0])
     states = check_witness_steps(engine, make_state(start), events, goalbind, qq[2], qq[3])
     return states, events, verdict, goalbind
 
@@ -208,7 +213,7 @@ def verify_closure(model, query, result, case_id):
     query_body, _, (initial, kind, proof) = result_case(model, query, result, case_id)
     if kind != 1:
         raise ValueError("NO_CLOSURE")
-    engine = Engine(parse(parse(model, 0)[0], 0, 3))
+    engine = Engine(parse(model, 0)[0])
     return check_closure_states(engine, make_state(initial), proof, query_body[2], query_body[3])
 
 def check_closure_states(engine, start, proof, target, forbid, *, decode_state=make_state):
@@ -231,7 +236,7 @@ def verify_unwritten(model, query, result, case_id):
     guards = query_body[2][1]
     if kind != 2 or type(index) is not int or not 0 <= index < len(guards):
         raise ValueError("UNWRITTEN_CONDITION")
-    engine = Engine(parse(parse(model, 0)[0], 0, 3))
+    engine = Engine(parse(model, 0)[0])
     start = make_state(initial)
     if start not in engine.start:
         raise ValueError("INITIAL")
@@ -247,7 +252,7 @@ def verify_chain(model, query, result, case_id):
     limits = query_body[4]
     if not isinstance(proof, list) or len(proof) > limits[2] or len(cbor([initial, kind, proof])) > limits[3]:
         raise ValueError("CHAIN_BUDGET")
-    engine = Engine(parse(parse(model, 0)[0], 0, 3))
+    engine = Engine(parse(model, 0)[0])
     start = make_state(initial)
     if start not in engine.start:
         raise ValueError("INITIAL")
@@ -260,7 +265,7 @@ def verify_key_conflict(model, query, result, case_id):
     max_initials, max_states, max_checks, max_bytes = query_body[4]
     if min(max_initials, max_states, max_checks) < 1 or len(cbor([initial, kind, proof])) > max_bytes:
         raise ValueError("KEY_CONFLICT_BUDGET")
-    engine = Engine(parse(parse(model, 0)[0], 0, 3))
+    engine = Engine(parse(model, 0)[0])
     if make_state(initial) not in engine.start:
         raise ValueError("INITIAL")
     if query_body[3]:
@@ -272,7 +277,7 @@ def verify_conservation(model, query, result, case_id):
     guards = query_body[2][1]
     if kind != 5 or type(index) is not int or not 0 <= index < len(guards):
         raise ValueError("CONSERVATION_CONDITION")
-    engine = Engine(parse(parse(model, 0)[0], 0, 3))
+    engine = Engine(parse(model, 0)[0])
     max_initials, max_states, max_checks, max_bytes = query_body[4]
     if (min(max_initials, max_states) < 1 or 1 + len(engine.rules) > max_checks
             or len(cbor([initial, kind, index])) > max_bytes):
@@ -301,7 +306,7 @@ def applicable_claim_ids(core, claims, initial):
 
 def claim_ids(blob, initial):
     raw, _, _, _, claims = parse(blob, 0)
-    return applicable_claim_ids(parse(raw, 0, 3), claims, initial)
+    return applicable_claim_ids(raw, claims, initial)
 def submit(m,ai,catalog):
     base,source,new=parse(ai,7)
     if base!=dg(m):raise ValueError("BASE_BINDING")
@@ -313,7 +318,7 @@ def verify_view(m,q,result,view):
     md,qd,rd,case,assets,schedule=parse(view,4)
     if [md,qd,rd]!=list(map(dg,[m,q,result])):raise ValueError("VIEW_BINDING")
     states,events,status=get_case(m,q,result,case)
-    entity_ids={x[0] for x in parse(parse(m,0)[0],0,3)[0][0]}
+    entity_ids={x[0] for x in parse(m,0)[0][0][0]}
     if len({a[0] for a in assets})!=len(assets) or any(a[1] not in entity_ids or len(a[2])!=32 for a in assets):
         raise ValueError("VIEW_ASSET")
     if schedule!=[0] and (len(schedule)!=2 or schedule[0]!=1):raise ValueError("SCHEDULE")
@@ -325,15 +330,15 @@ def verify_view(m,q,result,view):
 def snapshot(m,q,r,case,step):
     states,_,_=get_case(m,q,r,case)
     if not 0<=step<len(states):raise ValueError("STEP")
-    c=parse(parse(m,0)[0],0,3)
+    c=parse(m,0)[0]
     return pack(5,[dg(m),dg(q),dg(r),case,step,c[6],states[step],claim_ids(m,states[0])])
 
 def project(fine,fq,fr,coarse,cq,cert,*,target_binding=None):
     fb,cb,(slots,counters,facts),mapping=parse(cert,6)
     if fb[:3]!=list(map(dg,[fine,fq,fr])) or cb!=list(map(dg,[coarse,cq])):raise ValueError("PROJECTION_BINDING")
     fs,events,_=get_case(fine,fq,fr,fb[3])
-    fe=Engine(parse(parse(fine,0)[0],0,3))
-    ce=Engine(parse(parse(coarse,0)[0],0,3))
+    fe=Engine(parse(fine,0)[0])
+    ce=Engine(parse(coarse,0)[0])
     qt=verify_query(coarse,cq)
     cs={x[0]:i for i,x in enumerate(ce.m[0][2])}
     ss={x[0]:i for i,x in enumerate(fe.m[0][2])}
@@ -382,7 +387,7 @@ def eligibility(m,request):
     md,adapter,time,species,events=parse(request,8)
     if md!=dg(m):raise ValueError("ADAPTER_BINDING")
     if adapter not in (0,1) or not species or not events:raise ValueError("ADAPTER_RECORD")
-    base=parse(parse(m,0)[0],0,3)
+    base=parse(m,0)[0]
     kinds={z[0]:z[1] for z in base[0][0]}
     eng=Engine(base)
     measures={};errors=set()

@@ -14,7 +14,6 @@ def cbor(x):
     if isinstance(x,str):return head(3,len(x.encode()))+x.encode()
     if isinstance(x,(tuple,list)):return head(4,len(x))+b"".join(map(cbor,x))
     raise TypeError(x)
-def wire(kind,x):return cbor(["Molish",0,3,kind,x])
 def const(i):return [0,i]
 def var(i):return [1,i]
 V=var

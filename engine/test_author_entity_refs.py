@@ -6,7 +6,7 @@ import unittest
 from author import AuthorModel, compile_file
 from author_entity_refs import compare_entity_refs, load_entity_refs, validated_refs
 from molish import check_queries
-from molish04 import dg
+from molir import dg
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "author"
 

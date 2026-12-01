@@ -1,10 +1,10 @@
-"""Independent checks on the 0.12 event-history wire format."""
+"""Independent checks on the v1.0 event-history records."""
 
 import unittest
 
 from author_temporal import solve_temporal, verify_temporal
-from finite03 import cbor
-from molish04 import dg, pack, parse, replay_witness, verify_closure, verify_query
+from finite import cbor
+from molir import TEMPORAL_QUERY, TEMPORAL_RESULT, dg, pack, parse, replay_witness, verify_closure, verify_query
 from test_author_properties import compile_text
 
 
@@ -50,10 +50,10 @@ query source(p: Protein) = is(Form, p, high) & sequence up(p) then down(p)
         self.assertTrue(verify_closure(self.package, q, p, self.identity))
 
         # Switching the binding from the observed protein to the other invalidates the witness.
-        raw = parse(proof, 2, 12)
+        raw = parse(proof, TEMPORAL_RESULT)
         raw[5][0][2][1] = [3 - which[0]]
         with self.assertRaisesRegex(ValueError, "GOAL"):
-            verify_temporal(self.package, query, pack(2, raw, 12))
+            verify_temporal(self.package, query, pack(TEMPORAL_RESULT, raw))
 
     def test_latest_overlapping_selectors_none_and_ignored_events(self):
         guards = [[14, [self.whole, self.fixed], n] for n in (0, 1, 2)]
@@ -73,10 +73,10 @@ query source(p: Protein) = is(Form, p, high) & sequence up(p) then down(p)
         self.assertEqual(truth(state), [False, True, False])
 
         # A closure which keeps only biological states without their latest bits is invalid.
-        erased = parse(p, 2, 12)
+        erased = parse(p, TEMPORAL_RESULT)
         erased[5][0][2] = [s for s in erased[5][0][2] if not any(s[2])]
         with self.assertRaisesRegex(ValueError, "CLOSURE_EDGE"):
-            verify_temporal(self.package, q, pack(2, erased, 12))
+            verify_temporal(self.package, q, pack(TEMPORAL_RESULT, erased))
 
     def test_latest_bound_and_filtered_count_share_individual_identity(self):
         last = [14, [self.up, self.down], 2]
@@ -107,9 +107,6 @@ query source(p: Protein) = is(Form, p, high) & sequence up(p) then down(p)
         _, q, p, incomplete = self.solve([], [[14, [self.whole], 1]], limits=[1, 1, 100, 65536])
         self.assertEqual(incomplete[0], 2)
         self.assertFalse(verify_temporal(self.package, q, p)[1])
-        body = parse(q, 1, 12)
-        with self.assertRaisesRegex(ValueError, "VERSION"):
-            verify_query(self.package, pack(1, body, 10))
-        forged = pack(1, [dg(self.package), pack(1, [dg(parse(self.package, 0)[0]), *body[1:]], 3)])
-        with self.assertRaisesRegex(ValueError, "VERSION"):
-            verify_query(self.package, forged)
+        body = parse(q, TEMPORAL_QUERY)
+        with self.assertRaisesRegex(ValueError, "temporal condition|ENVELOPE"):
+            verify_query(self.package, pack(1, body))

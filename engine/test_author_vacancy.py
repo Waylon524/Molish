@@ -10,7 +10,7 @@ def example(name):
 
 class VacancyAndExplanationTests(unittest.TestCase):
     def test_query_size_and_existential_binding(self):
-        for count, enumerated_size in [(2, 135), (32, 448)]:
+        for count, enumerated_size in [(2, 87), (32, 399)]:
             complexes = [f"C{i}" for i in range(1, count + 1)]
             source = f"""model Vacancy
 entities Subunit = Alpha, Beta
@@ -25,7 +25,7 @@ query enumerated(s: Subunit) = """ + " & ".join(f"not member(s, {c})" for c in c
             self.assertEqual(package, compile_text(source)[1])
             out = check_queries(model, package, engine)["queries"]
             self.assertEqual(out["absent"]["targetBinding"], {"s": "Alpha", "c": "C2"})
-            for name, size in [("free", 123), ("enumerated", enumerated_size)]:
+            for name, size in [("free", 75), ("enumerated", enumerated_size)]:
                 self.assertEqual(out[name]["targetBinding"], {"s": "Beta"})
                 self.assertEqual(out[name]["events"], [])
                 self.assertEqual(len(bytes.fromhex(out[name]["queryCbor"])), size)

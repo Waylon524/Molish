@@ -11,7 +11,7 @@ from unittest.mock import patch
 from author import compile_file
 from author_verify import verify_certificate
 from molish import check_queries
-from molish04 import pack, parse
+from molir import pack, parse
 
 
 HERE = Path(__file__).resolve().parent
@@ -70,7 +70,6 @@ class ReleaseVerification(unittest.TestCase):
         del doc["provenance"]
         self.report.write_text(json.dumps(doc))
         self.assertIn("provenance", self.cli(*verify, code=2))
-        self.cli(*verify, "--legacy", code=2)
         self.report.write_text('{"tasks":[],"tasks":[]}')
         self.assertIn("duplicate", self.cli(*verify, code=2))
 
@@ -86,10 +85,9 @@ class ReleaseVerification(unittest.TestCase):
                              bytes.fromhex(af["cases"][0]["resultCbor"])), ("AF case", "NO"))
         known = report["queries"]["transported"]
         query, result = (bytes.fromhex(known[key]) for key in ("queryCbor", "resultCbor"))
-        outer = parse(result, 2)
-        inner = parse(outer[2], 2, 3)
-        inner[2] = 1
-        forged = pack(2, [*outer[:2], pack(2, inner, 3)])
+        body = parse(result, 2)
+        body[2] = 1
+        forged = pack(2, body)
         with self.assertRaisesRegex(ValueError, "aggregate"):
             verify_certificate(package, query, forged)
         unproved = check_queries(model, package, engine, max_checks=1)["queries"]["transported"]
@@ -98,3 +96,25 @@ class ReleaseVerification(unittest.TestCase):
         outer = parse(result, 2)
         with self.assertRaisesRegex(ValueError, "binding"):
             verify_certificate(package, query, pack(2, [bytes(32), *outer[1:]]))
+
+    def test_only_native_v1_envelopes_are_accepted(self):
+        from finite import cbor
+        from molir import dg, decode_cbor
+
+        compiled = compile_file(self.model)
+        package = compiled[1]
+        record = decode_cbor(package)
+        self.assertEqual(record[:4], ["Molish", 1, 0, 0])
+        self.assertIsInstance(record[4][0], list)
+        report = check_queries(*compiled)
+        sample = report["queries"]["transported"]
+        query, result = [bytes.fromhex(sample[key]) for key in ("queryCbor", "resultCbor")]
+        self.assertEqual(parse(query, 1)[0], dg(package))
+        self.assertEqual(parse(result, 2)[:2], [dg(package), dg(query)])
+        for blob, kind in ((package, 0), (query, 1), (result, 2)):
+            unsupported = cbor(["Molish", 0, 4, kind, decode_cbor(blob)[4]])
+            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, "ENVELOPE"):
+                parse(unsupported, kind)
+        embedded = cbor(["Molish", 0, 3, 0, record[4][0]])
+        with self.assertRaisesRegex(ValueError, "MolIR"):
+            parse(pack(0, [embedded, *record[4][1:]]), 0)

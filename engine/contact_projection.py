@@ -4,13 +4,12 @@ from itertools import product
 
 from author import ALL_ACTORS, ALL_SITES, CONTACT, contact_condition
 from author_symbols import read_symbols, symbol_source
-from finite03 import cbor
-from molish04 import assemble, dg, get_case, make_result, model04, pack, parse, project, verify_query
+from finite import cbor
+from molir import assemble, dg, get_case, make_result, model_package, pack, parse, project, verify_query
 
 
 def project_contacts(package, query, result, case_id, fine_events, render, conditions, target_binding=None):
-    raw, roots, expanded, sources, claims = parse(package, 0)
-    core = parse(raw, 0, 3)
+    core, roots, expanded, sources, claims = parse(package, 0)
     # Entity identity survives the projection along with occupancy and track topology.
     def retained(guard):
         return guard[0] == 9 or contact_condition(guard)
@@ -38,20 +37,18 @@ def project_contacts(package, query, result, case_id, fine_events, render, condi
     _, symbols = read_symbols(package)
     symbols["slots"] = []
     symbols["fields"] = []
-    symbols.pop("relations", None)
-    symbols.pop("counters", None)
-    symbols["version"] = 1
+    symbols["relations"] = []
+    symbols["counters"] = []
     symbols["rules"] = [[name, params, [v for v in variants if v[0] in visible]]
                         for name, params, variants in symbols["rules"] if any(v[0] in visible for v in variants)]
     sources = [symbol_source(sources[0][3], symbols)]
-    coarse = model04(core, roots, expanded, sources, claims)
+    coarse = model_package(core, roots, expanded, sources, claims)
     assemble(coarse, {})
     _, quantifier, (binders, guards), forbidden, limits = verify_query(package, query)
     target = [binders, [g for g in guards if retained(g)]]
     # The contact model retains rules and their bindings, but has no state slots or compartments.
     coarse_forbid = [entry for entry in forbidden if entry[0] in (0, 3) and entry[1] in visible]
-    inner = pack(1, [dg(parse(coarse, 0)[0]), quantifier, target, coarse_forbid, limits], 3)
-    cq = pack(1, [dg(coarse), inner])
+    cq = pack(1, [dg(coarse), quantifier, target, coarse_forbid, limits])
 
     sorts = dict(core[1])
     facts = [[CONTACT, list(pair)] for pair in product(sorts[ALL_ACTORS], sorts[ALL_SITES])]

@@ -4,8 +4,8 @@ from pathlib import Path
 import unittest
 
 from author_temporal import solve_temporal, verify_temporal
-from finite03 import cbor
-from molish04 import dg, pack, parse
+from finite import cbor
+from molir import TEMPORAL_QUERY, TEMPORAL_RESULT, dg, pack, parse
 from test_author_properties import compile_text
 
 
@@ -38,22 +38,22 @@ class LocalTemporalProofTests(unittest.TestCase):
         self.assertEqual((kind, detail["closureSize"], stats["states"]), (6, 5, 5))
         baseline = solve(source, goal, compact=False)
         self.assertEqual((baseline[0], baseline[1], baseline[3][0]), (package, q, 2))
-        body = parse(r, 2, 10)
-        with self.assertRaisesRegex(ValueError, "TEMPORAL_CASE"):
-            verify_temporal(package, q, pack(2, body, 9))
+        body = parse(r, TEMPORAL_RESULT)
+        with self.assertRaisesRegex(ValueError, "ENVELOPE"):
+            verify_temporal(package, q, pack(2, body))
         source += "\nquery rebound(p: Client) = occurs engage(p) >= 2\n"
         _, aq, ar, _, [(akind, detail)], _ = solve(source, "rebound without reglucosylate")
         self.assertEqual(akind, 6)
         self.assertEqual([s["binding"] for s in detail["slices"]], [[i] for i in range(1, 9)])
         self.assertEqual(detail["closureSize"], 40)
-        missing = parse(ar, 2, 10)
+        missing = parse(ar, TEMPORAL_RESULT)
         missing[5][0][2].pop()
         with self.assertRaisesRegex(ValueError, "LOCAL_BINDING_COVERAGE"):
-            verify_temporal(package, aq, pack(2, missing, 10))
-        incomplete = parse(r, 2, 10)
+            verify_temporal(package, aq, pack(TEMPORAL_RESULT, missing))
+        incomplete = parse(r, TEMPORAL_RESULT)
         incomplete[5][0][2][0].pop()
         with self.assertRaisesRegex(ValueError, "CLOSURE_"):
-            verify_temporal(package, q, pack(2, incomplete, 10))
+            verify_temporal(package, q, pack(TEMPORAL_RESULT, incomplete))
 
     def test_an_erased_event_must_stutter_and_hidden_positive_reads_are_unsafe(self):
         query = "occurs take(A) >= 2"
@@ -67,11 +67,11 @@ class LocalTemporalProofTests(unittest.TestCase):
             with self.subTest(extra=extra):
                 p, q, _, decision, _, _ = solve(MODEL + extra, query)
                 self.assertEqual(decision[0], 0)
-                forged = parse(baseline, 2, 10)
+                forged = parse(baseline, TEMPORAL_RESULT)
                 forged[:2] = [dg(p), dg(q)]
                 forged[5][0][0] = decision[3][0][0]
                 with self.assertRaisesRegex(ValueError, "LOCAL_SIMULATION"):
-                    verify_temporal(p, q, pack(2, forged, 10))
+                    verify_temporal(p, q, pack(TEMPORAL_RESULT, forged))
 
     def test_spurious_abstract_positive_and_small_budgets_fall_back(self):
         source = """model Held
@@ -93,13 +93,13 @@ rule take(p: Client) when none held(Seat, _) -> add held(Seat, p)
         self.assertEqual(kind, 6)
         for index, minimum, error in [(1, detail["closureSize"], "STATE_BUDGET"),
                                       (2, detail["checks"], "CHECK_BUDGET")]:
-            qb = parse(q, 1, 9)
+            qb = parse(q, TEMPORAL_QUERY)
             qb[4][index] = minimum - 1
-            altered = pack(1, qb, 9)
-            raw = parse(r, 2, 10)
+            altered = pack(TEMPORAL_QUERY, qb)
+            raw = parse(r, TEMPORAL_RESULT)
             raw[1] = dg(altered)
             with self.assertRaisesRegex(ValueError, error):
-                verify_temporal(p, altered, pack(2, raw, 10))
+                verify_temporal(p, altered, pack(TEMPORAL_RESULT, raw))
 
     def test_oversized_local_evidence_can_fall_back_to_a_smaller_full_closure(self):
         names = [f"P{i}" for i in range(8)]

@@ -30,7 +30,7 @@ query seven = Amount == 7
                    "unit": "molecules", "frame": "single_pool", "values": {"sample": 7}}
             mapping = {"counter": "Amount", "whenInitial": "all", "take": "pool.sample",
                        "unit": "molecules", "frame": "single_pool", "targetUnit": "molecules", "scale": "1"}
-            evidence.write_text(json.dumps({"version": 2, "model": "MeasuredPool", "readouts": [row],
+            evidence.write_text(json.dumps({"version": 1, "model": "MeasuredPool", "readouts": [row],
                                             "inputs": [mapping]}), encoding="utf-8")
 
             def run(command, *args):

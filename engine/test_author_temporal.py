@@ -4,7 +4,7 @@ import unittest
 
 from author import compile_file
 from molish import check_queries
-from molish04 import replay_witness
+from molir import replay_witness
 from test_author_properties import EXAMPLES, compile_text
 
 

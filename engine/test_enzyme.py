@@ -3,8 +3,8 @@ from pathlib import Path
 import unittest
 
 from export_enzyme import DEFAULT_SOURCE, compile_model, export, make_unreachable_result
-from finite03 import Engine, cbor
-from molish04 import dg, get_case, make_query, make_result, model04, parse, verify_closure
+from finite import Engine, cbor
+from molir import dg, get_case, make_query, make_result, model_package, parse, verify_closure
 
 
 class EnzymeTests(unittest.TestCase):
@@ -12,7 +12,7 @@ class EnzymeTests(unittest.TestCase):
         self.source = json.loads(DEFAULT_SOURCE.read_text())
         self.entity = self.source["entityId"]
         self.model = compile_model(self.source)
-        self.core = parse(parse(self.model, 0)[0], 0, 3)
+        self.core = parse(self.model, 0)[0]
 
     def test_module_condition_applies_to_search_and_replay(self):
         self.core[0][2].append([3, self.entity, "context", 0, 1])
@@ -26,7 +26,7 @@ class EnzymeTests(unittest.TestCase):
         self.assertIsNone(engine.step(disabled, 10, [self.entity]))
         self.assertIsNotNone(engine.step(enabled, 10, [self.entity]))
         _, events, binding = engine.explore(enabled, binding_goal)
-        model = model04(self.core)
+        model = model_package(self.core)
         query = make_query(model, binding_goal)
         result = make_result(model, query, enabled, events, binding)
         get_case(model, query, result, dg(cbor(enabled)))

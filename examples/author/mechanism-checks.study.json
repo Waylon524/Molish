@@ -28,7 +28,7 @@
     {
       "id": "subunits",
       "model": {"path": "subunit-readout.mol", "sha256": "91e1998202819308e10ff6a87157ed5d844efc0881338d797b5bfae8e5a056f4"},
-      "entityRefs": {"path": "subunit-human.refs.json", "sha256": "80518acde62888f5dd41f508079dd941431fd08fde65dd50f5679f0948f10bae"},
+      "entityRefs": {"path": "subunit-human.refs.json", "sha256": "89ffab1050b5b3757d4a994c56ca4b0386d60e6b0cf82f1013979b9627364b45"},
       "check": ["--observable", "two_marked", "tagged", "s", "--observable", "two_marked", "tagged", "c"],
       "expect": [
         {"path": ["observables", 0, "cases", 0, "steps", 2, "count"], "equals": 2},
@@ -39,7 +39,7 @@
     {
       "id": "calibration",
       "model": {"path": "rotary-literature/calibration.mol", "sha256": "e0d47e8241597064e0706b8676936bbfb7a9931dc6a182e87c9cc7f3b2ff04e3"},
-      "readouts": {"path": "rotary-literature/calibration.readouts.json", "sha256": "3af1421b049ed3bb34f17cd94ee5ed2cf56c410313ea6bbf8c13479c0aa8dbd5"},
+      "readouts": {"path": "rotary-literature/calibration.readouts.json", "sha256": "50b12274e8ef4f322bfed77aaa47d7f9f1fdf11e2a428c193024c63858e298fe"},
       "check": ["--withdraw-source", "Steigmiller2008", "brackets_four"],
       "expect": [
         {"path": ["queries", "brackets_four", "verdict"], "equals": "YES"},

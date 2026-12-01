@@ -1,4 +1,4 @@
-"""Compile named, finite mechanism models to the existing 0.4 package / 0.3 core."""
+"""Compile named, finite mechanism models to the Molish v1.0 format."""
 
 import re
 from itertools import groupby
@@ -8,10 +8,10 @@ from pathlib import Path
 from author_symbols import symbol_source
 from author_evidence import KINDS, STANCES, lower_evidence, source_record
 from author_counts import COMPARISONS, Counter, comparison, event_count_cap, linear, natural
-from finite03 import C, V, Engine, adds, cbor, drops, free, has, skel, template
+from finite import C, V, Engine, adds, cbor, drops, free, has, skel, template
 from local_rules import lower_rules
 from member_count import LOCAL, OP as COUNT_MEMBERS
-from molish04 import assemble, dg, model04
+from molir import assemble, dg, model_package
 
 NAME = r"[A-Za-z_][A-Za-z_0-9]*"
 LIBRARY = Path(__file__).resolve().parents[1] / "author" / "lib"
@@ -746,7 +746,7 @@ class AuthorModel:
         claims = [[r[1], 1, 1, [1, r[1]], 0] for r in core[8]]
         sources.extend(self.sources.values())
         lower_evidence(self, core, claims)
-        package = model04(core, sources=sources, claims=claims)
+        package = model_package(core, sources=sources, claims=claims)
         checked, _, _ = assemble(package, {})
         return package, Engine(checked)
 
@@ -762,14 +762,9 @@ class AuthorModel:
             "fields": [[name, self.groups[f.group][0], f.values, f.relations] for name, f in self.fields.items()],
             "rules": [[name, self.rule_parameters[name], variants[name]] for name in self.rules],
         }
-        if self.relations:
-            symbols["version"] = 2
-            symbols["relations"] = [[rid, name, [self.groups[g][0] for g in groups]]
-                                    for name, (rid, groups) in self.relations.items()]
-        if self.counters:
-            symbols["version"] = 3
-            symbols.setdefault("relations", [])
-            symbols["counters"] = [[counter.id, name] for name, counter in self.counters.items()]
+        symbols["relations"] = [[rid, name, [self.groups[g][0] for g in groups]]
+                                for name, (rid, groups) in self.relations.items()]
+        symbols["counters"] = [[counter.id, name] for name, counter in self.counters.items()]
         return symbols
 
 

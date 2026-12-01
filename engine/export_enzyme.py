@@ -4,8 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
-from finite03 import Engine, cbor, cmp, eff, num, skel, template
-from molish04 import assemble, dg, get_case, make_query, make_result, model04, pack, parse, verify_closure
+from finite import Engine, cbor, cmp, eff, num, skel, template
+from molir import assemble, dg, get_case, make_query, make_result, model_package, pack, parse, verify_closure
 
 PHASES = ("free", "bound", "converted", "released")
 PHASE_SLOT, REGION_SLOT = 1, 2
@@ -58,14 +58,12 @@ def compile_model(source):
     core[7][1][0][0] = [0, compartment]
     sources = [[1, 3, "Molish", "symbolic-enzyme-lesson", "1", "scheme", [0]]]
     claims = [[index, 1, 1, [1, rule], 0] for index, rule in enumerate(RULES, 1)]
-    return model04(core, sources=sources, claims=claims)
+    return model_package(core, sources=sources, claims=claims)
 
 
 def make_unreachable_result(model, query, initial, states):
-    core_bytes = parse(model, 0)[0]
-    query_bytes = parse(query, 1)[1]
-    nested = pack(2, [dg(core_bytes), dg(query_bytes), 1, 1, 0, [[initial, 1, sorted(states)]]], 3)
-    return pack(2, [dg(model), dg(query), nested])
+    return pack(2, [dg(model), dg(query), 1, 1, 0, [[initial, 1, sorted(states)]]])
+
 
 
 def export_scenario(model, engine, enzyme, block_conversion):

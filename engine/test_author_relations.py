@@ -4,7 +4,7 @@ import unittest
 
 from author_symbols import read_symbols
 from molish import check_queries
-from molish04 import parse
+from molir import parse
 from test_author_properties import EXAMPLES, compile_text
 
 
@@ -52,13 +52,13 @@ invariant acyclic_pair = not (precedes(A, B) & precedes(B, A))"""
         for name, pair in (("reverse", "B, A"), ("indirect", "A, C")):
             self.assertEqual(report["queries"][name]["unwrittenCondition"]["condition"], f"precedes({pair})")
         self.assertEqual(report["invariants"]["acyclic_pair"]["status"], "PASS")
-        core = parse(parse(package, 0)[0], 0, 3)
+        core = parse(package, 0)[0]
         self.assertEqual(core[2], [[2, [3, 3], 0, []]])
         self.assertEqual(core[6], [[2, [1, 2]], [2, [2, 3]]])
         self.assertEqual(core[7][1], [[[], [], []]])
         self.assertEqual(read_symbols(package)[1]["relations"], [[2, "precedes", [3, 3]]])
         renamed = compile_text((base + facts).replace("precedes", "follows"))[1]
-        self.assertEqual(core, parse(parse(renamed, 0)[0], 0, 3))
+        self.assertEqual(core, parse(renamed, 0)[0])
         self.assertNotEqual(read_symbols(package)[0], read_symbols(renamed)[0])
         legacy = check_queries(*compile_text(base + queries), closure_only=True)
         self.assertEqual(legacy["queries"]["forward"]["closureSize"], 1)
@@ -138,5 +138,5 @@ query goal = fits(P, S) & bound(P, S)"""
         self.assertEqual(view["goal"], {"retained": ["bound(P, S)"], "omitted": ["fits(P, S)"]})
         self.assertEqual(view["events"][0]["binding"], ["P", "S"])
         coarse = bytes.fromhex(view["modelCbor"])
-        self.assertEqual(parse(parse(coarse, 0)[0], 0, 3)[6], [])
-        self.assertNotIn("relations", read_symbols(coarse)[1])
+        self.assertEqual(parse(coarse, 0)[0][6], [])
+        self.assertEqual(read_symbols(coarse)[1]["relations"], [])

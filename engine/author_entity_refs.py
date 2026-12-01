@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 from author_readouts import distinct_keys, object_fields
-from molish04 import dg, parse
+from molir import dg, parse
 
 
 def identifier(value, name):
@@ -68,7 +68,7 @@ def compare_entity_refs(left_report, right_report):
         digest = dg(package).hex()
         if digest != report.get("modelDigest"):
             raise ValueError("entity refs report model digest mismatch")
-        core = parse(parse(package, 0)[0], 0, 3)
+        core = parse(package, 0)[0]
         names = [row[2] for row in core[0][0]]
         model_name = core[0][3][0][2]
         mapping = report.get("entityRefs")

@@ -4,9 +4,9 @@ import unittest
 
 from author_minimal_supports import minimal_supports
 from author_story import event_story, verify_story
-from finite03 import cbor
+from finite import cbor
 from molish import check_queries
-from molish04 import decode_cbor, replay_witness
+from molir import STORY, parse, pack, replay_witness
 from test_author_properties import EXAMPLES, compile_text
 
 
@@ -78,7 +78,7 @@ class WitnessStories(unittest.TestCase):
         args = [self.package, bytes.fromhex(output["queryCbor"]), bytes.fromhex(output["resultCbor"])]
         certificate = bytes.fromhex(case["storyCbor"])
         self.assertEqual(verify_story(*args, certificate)["originalGoalSatisfied"], case["originalGoalSatisfied"])
-        return args, decode_cbor(certificate)
+        return args, parse(certificate, STORY)
 
     def test_same_witness_supports_event_and_full_temporal_goal_differently(self):
         local = self.story("signal_after_transit", 4)
@@ -92,9 +92,9 @@ class WitnessStories(unittest.TestCase):
         args, record = self.check_certificate(local)
         for indices in ([4], [3], [4, 3], [3, 3, 4]):
             with self.assertRaises(ValueError):
-                verify_story(*args, cbor(record[:-1] + [indices]))
+                verify_story(*args, pack(STORY, record[:-1] + [indices]))
         with self.assertRaises(ValueError):
-            verify_story(*args, cbor(record[:3] + [b"wrong result"] + record[4:]))
+            verify_story(*args, pack(STORY, record[:2] + [b"wrong result"] + record[3:]))
 
     def test_budget_retains_verified_prefix_and_status(self):
         result = self.story("signal_after_transit", 4, budget=1)
@@ -118,7 +118,7 @@ class WitnessStories(unittest.TestCase):
         self.assertEqual(retained["retainedSteps"], [1, 2])
         output = self.report["queries"]["complete"]
         args = self.package, bytes.fromhex(output["queryCbor"]), bytes.fromhex(output["resultCbor"])
-        record = decode_cbor(bytes.fromhex(retained["storyCbor"]))
+        record = parse(bytes.fromhex(retained["storyCbor"]), STORY)
         # The same bound rule can fire in the initial state, with a different count update.
         with self.assertRaises(ValueError):
-            verify_story(*args, cbor(record[:-1] + [[2]]))
+            verify_story(*args, pack(STORY, record[:-1] + [[2]]))

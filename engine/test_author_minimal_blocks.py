@@ -3,7 +3,7 @@
 import unittest
 
 from molish import check_queries
-from molish04 import replay_witness, verify_closure
+from molir import replay_witness, verify_closure
 from test_author_properties import compile_text, EXAMPLES
 
 

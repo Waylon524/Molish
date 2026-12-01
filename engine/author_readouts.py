@@ -1,17 +1,16 @@
 """Validate optional published readouts and link their conditions to model initial cases."""
 
 import json
-import math
 from decimal import Decimal
 from fractions import Fraction
 import re
 from pathlib import Path
 
-from finite03 import cbor
-from molish04 import dg
+from finite import cbor
+from molir import dg
 
 
-OUTCOMES = {"higher", "lower", "similar", "different", "notMeasured", "notReported"}
+OUTCOMES = {"higher", "lower", "similar", "different", "notMeasured", "notReported", "measured"}
 
 
 def object_fields(record, required, optional=()):
@@ -93,10 +92,9 @@ def load_readouts(path, model, engine):
     try:
         raw = path.read_text(encoding="utf-8")
         doc = json.loads(raw, object_pairs_hook=distinct_keys, parse_float=Decimal)
-        v2 = isinstance(doc, dict) and doc.get("version") == 2
-        object_fields(doc, ("version", "model"), ("readouts", "sourceGroups", "inputs") if v2 else ("readouts", "sourceGroups"))
-        if type(doc["version"]) is not int or doc["version"] not in (1, 2):
-            raise ValueError("expected readouts version 1 or 2")
+        object_fields(doc, ("version", "model"), ("readouts", "sourceGroups", "inputs"))
+        if type(doc["version"]) is not int or doc["version"] != 1:
+            raise ValueError("expected readouts version 1")
         if doc["model"] != model.name:
             raise ValueError(f"readouts must name model {model.name!r}")
         if "sourceGroups" in doc:
@@ -124,7 +122,7 @@ def load_readouts(path, model, engine):
             try:
                 fields = ("id", "source", "figure", "query", "whenInitial", "reference",
                           "readout", "window", "outcome")
-                object_fields(row, fields, ("unit", "values", "binding") + (("frame", "via", "sources") if v2 else ()))
+                object_fields(row, fields, ("unit", "values", "binding", "frame", "via", "sources"))
                 for key in ("id", "source", "figure", "query", "readout", "window", "outcome"):
                     nonempty(row[key], key)
                 if row["id"] in seen:
@@ -135,7 +133,7 @@ def load_readouts(path, model, engine):
                 if row["query"] not in model.queries:
                     raise ValueError(f"unknown query {row['query']!r}")
                 validate_readout_binding(row, row["query"], model)
-                if row["outcome"] not in OUTCOMES and not (v2 and row["outcome"] == "measured"):
+                if row["outcome"] not in OUTCOMES:
                     raise ValueError(f"unknown readout outcome {row['outcome']!r}")
                 if "unit" in row:
                     nonempty(row["unit"], "unit")
@@ -146,19 +144,11 @@ def load_readouts(path, model, engine):
                     object_fields(row["values"], ("sample", "reference") if paired else ("sample",),
                                   () if paired else ("reference",))
                     for arm, value in row["values"].items():
-                        if v2:
-                            exact_value(value)
-                            if isinstance(value, Decimal):
-                                row["values"][arm] = str(value)
-                        else:
-                            if isinstance(value, Decimal):
-                                row["values"][arm] = value = float(value)
-                            if type(value) is not int and (type(value) is not float or not math.isfinite(value)):
-                                raise ValueError("sample and reference values must be finite numbers")
-                    sample = row["values"]["sample"]
-                    control = row["values"].get("reference", sample)
-                    if v2:
-                        sample, control = exact_value(sample), exact_value(control)
+                        exact_value(value)
+                        if isinstance(value, Decimal):
+                            row["values"][arm] = str(value)
+                    sample = exact_value(row["values"]["sample"])
+                    control = exact_value(row["values"].get("reference", row["values"]["sample"]))
                     if ((row["outcome"] == "higher" and sample < control) or
                             (row["outcome"] == "lower" and sample > control)):
                         raise ValueError("sample and reference values contradict the reported direction")
@@ -174,7 +164,7 @@ def load_readouts(path, model, engine):
             except ValueError as error:
                 raise ValueError(f"readout {position}: {error}") from None
         result = {**doc, "readouts": linked}
-        if v2:
+        if "inputs" in doc:
             from author_readout_inputs import prepare_inputs
             result["inputs"] = prepare_inputs(result, model, select)
         return result

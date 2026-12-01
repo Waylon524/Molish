@@ -1,8 +1,8 @@
 """Count distinct projected bindings of a query along a certified biological trace."""
 
 from author_temporal import BoundHistoryEngine, HistoryEngine
-from molish04 import dg, replay_witness, verify_query
-from solver03 import RuleBindings
+from molir import dg, replay_witness, verify_query
+from solver import RuleBindings
 from temporal_bindings import HISTORY_OPS, uses_binding
 
 

@@ -46,7 +46,7 @@ jobs:
           tar -xzf molish-*.tar.gz
           cd molish-*/
           python tools/check_distribution.py
-          python engine/verify03.py
-          python engine/verify04.py
+          python engine/verify_core.py
+          python engine/verify_format.py
           python -m unittest discover -s engine
           python engine/export_enzyme.py | cmp - engine/enzyme-trace.json

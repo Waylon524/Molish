@@ -2,10 +2,10 @@
 
 import unittest
 
-from finite03 import cbor
+from finite import cbor
 from molish import check_queries
-from molish04 import dg, pack, parse, verify_closure, verify_key_conflict
-from solver03 import bounded
+from molir import dg, pack, parse, verify_closure, verify_key_conflict
+from solver import bounded
 from test_author_properties import EXAMPLES, compile_text
 
 
@@ -13,18 +13,17 @@ def example(name):
     return (EXAMPLES / (name + ".mol")).read_text()
 
 
-def case_result(package, query, start, proof, version=7):
-    core_digest = dg(parse(package, 0)[0])
-    body = [core_digest, dg(parse(query, 1)[1]), 1, 1, 0, [[start, 4, proof]]]
-    return pack(2, [dg(package), dg(query), pack(2, body, version)], version)
+def case_result(package, query, start, proof, case_kind=4):
+    return pack(2, [dg(package), dg(query), 1, 1, 0, [[start, case_kind, proof]]])
+
 
 
 class KeyConflicts(unittest.TestCase):
     def test_examples_and_wire_sizes(self):
         for filename, name, relation, key, sizes in [
-            ("competitive-inhibition", "competition", "bound", [2], (229, 181, 3)),
-            ("reversible-assembly", "unique_complex", "member", [1], (237, 181, 4)),
-            ("receptor-occupancy", "occupied_has_partner", "binds", [1], (281, 180, 3)),
+            ("competitive-inhibition", "competition", "bound", [2], (147, 99, 3)),
+            ("reversible-assembly", "unique_complex", "member", [1], (155, 99, 4)),
+            ("receptor-occupancy", "occupied_has_partner", "binds", [1], (199, 98, 3)),
         ]:
             with self.subTest(name=name):
                 compiled = compile_text(example(filename))
@@ -54,7 +53,7 @@ class KeyConflicts(unittest.TestCase):
                             for old in (False, True)]
         self.assertEqual(current["status"], "PASS")
         row = current["violation"]
-        self.assertEqual((len(bytes.fromhex(row["resultCbor"])), row["keyConflict"]["kind"]), (181, "occupied and vacant"))
+        self.assertEqual((len(bytes.fromhex(row["resultCbor"])), row["keyConflict"]["kind"]), (99, "occupied and vacant"))
         self.assertEqual(row["stats"], dict(checks=1, states=1, ruleBindingsTested=0, targetBindingsTested=0))
         self.assertEqual((closure["status"], closure["violation"]["stats"]["checks"]), ("UNKNOWN", 100_000))
 

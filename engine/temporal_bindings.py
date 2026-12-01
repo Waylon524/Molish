@@ -6,7 +6,6 @@ from member_count import OP as COUNT_MEMBERS, map_member_terms
 
 FILTERED_COUNT = 13
 LATEST = 14
-EVENT_VERSION = 12
 HISTORY_OPS = (10, 11, FILTERED_COUNT, LATEST)
 
 

@@ -5,8 +5,8 @@ from itertools import product
 from unittest.mock import patch
 
 from molish import check_queries
-from molish04 import make_result, parse, replay_witness
-from solver03 import RuleBindings
+from molir import make_result, parse, replay_witness
+from solver import RuleBindings
 from test_author_properties import EXAMPLES, compile_text
 
 
@@ -188,6 +188,6 @@ query lifted(s: Site) = vacant(s)"""
         self.assertEqual(fine["targetBinding"], {"h": "B", "s": "Right", "t": "Left"})
         self.assertEqual(view["targetBinding"], fine["targetBinding"])
         self.assertEqual(view["goal"], {"retained": ["bound(h, s)", "s != t"], "omitted": ["selected(h, s)"]})
-        result = parse(parse(bytes.fromhex(view["resultCbor"]), 2)[2], 2, 3)
+        result = parse(bytes.fromhex(view["resultCbor"]), 2)
         self.assertEqual(result[5][0][2][1], [2, 4, 3])
         self.assertEqual(rows["lifted"]["events"][0]["binding"], ["A", "Left", "Right"])

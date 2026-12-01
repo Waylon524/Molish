@@ -1,7 +1,7 @@
 """Explain which author conditions can coincide in one verified NO case."""
 
-from finite03 import cbor
-from molish04 import dg
+from finite import cbor
+from molir import dg
 
 
 def reachable_members(engine, start, closure, forbid, budget):

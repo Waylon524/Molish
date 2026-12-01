@@ -2,10 +2,10 @@
 
 import unittest
 
-from finite03 import cbor
+from finite import cbor
 from molish import check_queries
-from molish04 import dg, make_query, pack, parse, replay_witness, verify_closure, verify_unwritten
-from solver03 import bounded
+from molir import dg, make_query, pack, parse, replay_witness, verify_closure, verify_unwritten
+from solver import bounded
 from test_author_properties import EXAMPLES, compile_text
 
 
@@ -33,7 +33,7 @@ class UnwrittenTests(unittest.TestCase):
                 closure = verify_closure(compiled[1], query, bytes.fromhex(old["resultCbor"]), case_id)
                 self.assertEqual(len(closure), 128)
             else:
-                self.assertEqual(len(compiled[1]), 644)
+                self.assertEqual(len(compiled[1]), 634)
                 self.assertEqual((old["verdict"], old["stop"]), ("UNKNOWN", "state limit"))
         backup = source + "\nrule backup when is(Form, P32, precursor) -> set(Form, P32, processed)"
         row = check_queries(*compile_text(backup))["queries"]["blocked_one"]
@@ -113,11 +113,11 @@ query ground(p: Protein) = is(Activity, off) & is(Activity, on) & ready(p) witho
         index = verify_unwritten(package, query, result, case_id)
         self.assertEqual(index, 1)
 
-        def repack(query, proof, initial=start, outer=5, inner=5):
-            body = parse(parse(result, 2, 5)[2], 2, 5)
-            body[1] = dg(parse(query, 1)[1])
-            body[5] = [[initial, 2, proof]]
-            return pack(2, [dg(package), dg(query), pack(2, body, inner)], outer)
+        def repack(query, proof, initial=start, kind=2):
+            body = parse(result, 2)
+            body[1] = dg(query)
+            body[5] = [[initial, kind, proof]]
+            return pack(2, body)
 
         for bad_index in [0, 2, 3, []]:
             with self.subTest(index=bad_index), self.assertRaisesRegex(ValueError, "UNWRITTEN_CONDITION"):
@@ -131,7 +131,7 @@ query ground(p: Protein) = is(Activity, off) & is(Activity, on) & ready(p) witho
         forbidden_entry = make_query(package, target, [[1, target[1][index][1], 1]])
         self.assertEqual(verify_unwritten(package, forbidden_entry, repack(forbidden_entry, index), case_id), index)
         with self.assertRaisesRegex(ValueError, "RESULT_CASE_KIND"):
-            verify_unwritten(package, query, repack(query, index, outer=4, inner=3), case_id)
+            verify_unwritten(package, query, repack(query, index, kind=7), case_id)
         with self.assertRaisesRegex(ValueError, "NO_CLOSURE"):
             verify_closure(package, query, result, case_id)
         wrong_initial = [[1], [], []]

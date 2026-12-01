@@ -6,8 +6,8 @@ from dataclasses import replace
 
 from author import Initial
 from author_explain import call_text
-from finite03 import cbor
-from molish04 import dg
+from finite import cbor
+from molir import dg
 
 
 def source_units(sources, source_groups):

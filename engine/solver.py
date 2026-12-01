@@ -6,7 +6,7 @@ from itertools import product
 from math import prod
 
 from conservation import counter_disequality, preserving_rules
-from finite03 import cbor, match_terms
+from finite import cbor, match_terms
 from key_conflict import key_conflicts
 from proof_chain import find_chain
 from unwritten import WriterIndex, writer_restrictions

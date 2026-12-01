@@ -7,9 +7,9 @@ import unittest
 from pathlib import Path
 
 from author_temporal import verify_temporal
-from finite03 import cbor
+from finite import cbor
 from molish import check_queries
-from molish04 import decode_cbor, dg, replay_witness
+from molir import decode_cbor, dg, replay_witness
 from test_author_properties import EXAMPLES, compile_text
 
 
@@ -39,7 +39,7 @@ class AllInitialsTests(unittest.TestCase):
                 # The CBOR size on a row is for the complete case in the shared
                 # result, including its original biological initial state.
                 result = bytes.fromhex(row["resultCbor"])
-                cases = decode_cbor(decode_cbor(result)[4][2])[4][5]
+                cases = decode_cbor(result)[4][5]
                 sizes = {dg(cbor(case[0])).hex(): len(cbor(case)) for case in cases}
                 for case in row["cases"]:
                     self.assertEqual(case["usage"]["caseBytes"], sizes[case["caseId"]])

@@ -9,7 +9,7 @@ VERSION = "1.0.0"
 
 def runtime_digest():
     root = Path(__file__).resolve().parents[1]
-    conformance_tools = {"export_enzyme.py", "verify03.py", "verify04.py"}
+    conformance_tools = {"export_enzyme.py", "verify_core.py", "verify_format.py"}
     sources = [p for p in (root / "engine").glob("*.py")
                if not p.name.startswith("test_") and p.name not in conformance_tools]
     sources.extend((root / "author" / "lib").glob("*.mol"))

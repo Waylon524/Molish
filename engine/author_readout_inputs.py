@@ -5,8 +5,8 @@ from graphlib import CycleError, TopologicalSorter
 
 from author import Initial
 from author_readouts import exact_value, nonempty, object_fields
-from finite03 import cbor
-from molish04 import dg
+from finite import cbor
+from molir import dg
 
 
 def names_list(row, key):

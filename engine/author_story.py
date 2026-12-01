@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 
-from finite03 import Engine, cbor
-from molish04 import TEMPORAL_QUERY_PREFIX, decode_cbor, dg, parse, replay_witness, verify_query
+from finite import Engine
+from molir import STORY, TEMPORAL_QUERY_PREFIX, pack, dg, parse, replay_witness, verify_query
 
 
 @dataclass
@@ -27,7 +27,7 @@ def witness_reader(package, query, result):
                 raise ValueError("story requires a verified positive witness")
             return cases[case_id][1]
     else:
-        engine = Engine(parse(parse(package, 0)[0], 0, 3))
+        engine = Engine(parse(package, 0)[0])
 
         def read(case_id):
             return replay_witness(package, query, result, case_id)
@@ -68,11 +68,11 @@ def replay_story(witness, selected, retained):
 
 def verify_story(package, query, result, certificate):
     """Independently verify sufficiency using only the model and original proof envelopes."""
-    record = decode_cbor(certificate)
-    if (not isinstance(record, list) or len(record) != 7 or record[0] != "story-1"
-            or record[1:4] != [dg(package), dg(query), dg(result)] or not isinstance(record[4], bytes)):
+    record = parse(certificate, STORY)
+    if (not isinstance(record, list) or len(record) != 6
+            or record[:3] != [dg(package), dg(query), dg(result)] or not isinstance(record[3], bytes)):
         raise ValueError("invalid source binding in story certificate")
-    _, _, _, _, case_id, selected, retained = record
+    _, _, _, case_id, selected, retained = record
     witness = witness_reader(package, query, result)(case_id)
     goal = replay_story(witness, selected, retained)
     return {"caseId": case_id.hex(), "scope": "event" if selected else "query",
@@ -154,7 +154,7 @@ def event_story(model, package, report, request, *, budget):
             case.update(status="no-such-step-on-witness", sourceLength=len(witness.events))
             continue
         kept, cost, complete = shortest_subsequence(witness, selected, budget - analysis["checks"])
-        certificate = cbor(["story-1", dg(package), dg(query), dg(result), case_id, selected, kept])
+        certificate = pack(STORY, [dg(package), dg(query), dg(result), case_id, selected, kept])
         goal = replay_story(witness, selected, kept)
         case.update(status="verified", complete=complete, stop="complete" if complete else "analysis budget",
                     retainedSteps=kept, originalGoalSatisfied=goal, sourceLength=len(witness.events),

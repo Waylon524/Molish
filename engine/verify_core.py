@@ -1,10 +1,11 @@
-"""Run the published Molish 0.3 conformance fixtures against the shared engine."""
+"""Run the published Molish v1.0 conformance fixtures against the shared engine."""
 
-from solver03 import bounded
+from solver import bounded
 from hashlib import sha256
 import json
 
-from finite03 import C, V, Engine, adds, cbor, cmp, drops, eff, free, has, num, skel, template, wire
+from finite import C, V, Engine, adds, cbor, cmp, drops, eff, free, has, num, skel, template
+from molir import model_package, pack
 
 tested=[]
 def ck(name,test):
@@ -125,13 +126,13 @@ ck("case-byte limit preserves sound verdicts",bounded(mix,1,t,[2,2,2,1])[:3]==[2
 mini=skel([1],counter=[[1,1,"count",2,0]],initial=[([],[0])])
 em=Engine(mini)
 target=[[],[cmp(0,num("count",terms=[[1,1]]),num("count"))]]
-model_bytes=wire(0,mini); md=sha256(model_bytes).digest()
+model_bytes=model_package(mini); md=sha256(model_bytes).digest()
 query=[md,0,target,[],[1,1,4,128]]
-query_bytes=wire(1,query);qd=sha256(query_bytes).digest()
+query_bytes=pack(1,query);qd=sha256(query_bytes).digest()
 out=em.explore(em.start[0],target)
 ck("document vector is replayable zero step",out==(em.start[0],[],[]))
 result=[md,qd]+bounded(em,0,target,[1,1,4,128])
 ck("wire result matches declared proof and complete coverage",result[2:]==[0,1,0,[[out[0],0,[out[1],out[2]]]]])
-result_bytes=wire(2,result)
+result_bytes=pack(2,result)
 ck("version binds wire digests",md!=sha256(cbor(["Molish",0,2,0,mini])).digest())
 print(json.dumps({"passed":len(tested),"checks":tested,"wire":{"model":model_bytes.hex(),"query":query_bytes.hex(),"result":result_bytes.hex()}},ensure_ascii=False))

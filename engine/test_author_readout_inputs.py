@@ -9,7 +9,7 @@ import unittest
 from author import compile_file
 from author_readouts import affected_inputs, apply_readout_inputs, load_readouts, withdrawn_readouts
 from molish import check_queries
-from molish04 import dg
+from molir import dg
 from test_author_properties import EXAMPLES, compile_text
 
 

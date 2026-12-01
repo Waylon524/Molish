@@ -3,7 +3,7 @@
 import unittest
 
 from molish import check_queries
-from molish04 import parse, snapshot
+from molir import parse, snapshot
 from test_author_properties import EXAMPLES, compile_text
 
 

@@ -3,9 +3,9 @@
 import unittest
 from copy import deepcopy
 
-from author_temporal import VERSION, solve_temporal, verify_temporal, verify_temporal_case
-from finite03 import cbor
-from molish04 import dg, pack, parse, replay_witness, verify_closure, verify_query
+from author_temporal import solve_temporal, verify_temporal, verify_temporal_case
+from finite import cbor
+from molir import TEMPORAL_QUERY, TEMPORAL_RESULT, dg, pack, parse, replay_witness, verify_closure, verify_query
 from test_author_properties import compile_text
 
 
@@ -45,7 +45,7 @@ class TemporalCertificateTests(unittest.TestCase):
         bio = replay_witness(self.package, q, r, self.case_id)[0]
         self.assertEqual(bio[1], bio[2])
         self.assertEqual(verify_query(self.package, q)[2], [[], [count, ordered]])
-        self.assertEqual(verify_query(self.package, q)[0], dg(parse(self.package, 0)[0]))
+        self.assertEqual(verify_query(self.package, q)[0], dg(self.package))
 
     def test_comparison_saturation_and_sharing(self):
         for op, expected in enumerate((True, False, False, True, False, True)):
@@ -78,10 +78,10 @@ class TemporalCertificateTests(unittest.TestCase):
     def test_forged_history_witness_closure_and_foreign_model(self):
         guard = [10, self.pulse_a, 5, 2]
         _, q, r, _ = self.solve([guard])
-        raw = parse(r, 2, VERSION)
+        raw = parse(r, TEMPORAL_RESULT)
         raw[5][0][2][0].pop()
         with self.assertRaisesRegex(ValueError, "GOAL"):
-            verify_temporal(self.package, q, pack(2, raw, VERSION))
+            verify_temporal(self.package, q, pack(TEMPORAL_RESULT, raw))
         _, other_q, _, _ = self.solve([[10, self.pulse_a, 5, 1]])
         with self.assertRaisesRegex(ValueError, "BINDING"):
             verify_temporal(self.package, other_q, r)
@@ -91,14 +91,14 @@ class TemporalCertificateTests(unittest.TestCase):
         # A biological-state closure alone would miss a self-loop increment.
         contradictory = [guard, [10, self.pulse_a, 0, 0]]
         _, q, r, _ = self.solve(contradictory)
-        raw = parse(r, 2, VERSION)
+        raw = parse(r, TEMPORAL_RESULT)
         forged = deepcopy(raw)
         forged[5][0][2] = [s for s in forged[5][0][2] if s[2][-1] == 0]
         with self.assertRaisesRegex(ValueError, "CLOSURE_EDGE"):
-            verify_temporal(self.package, q, pack(2, forged, VERSION))
+            verify_temporal(self.package, q, pack(TEMPORAL_RESULT, forged))
         raw[2] = 0
         with self.assertRaisesRegex(ValueError, "VERDICT"):
-            verify_temporal(self.package, q, pack(2, raw, VERSION))
+            verify_temporal(self.package, q, pack(TEMPORAL_RESULT, raw))
 
     def test_budget_and_case_identity_are_preserved(self):
         _, q, r, decision = self.solve([[10, self.pulse, 5, 2]], limits=[1, 1, 100000, 65536])
@@ -110,20 +110,20 @@ class TemporalCertificateTests(unittest.TestCase):
         self.assertEqual(each[:3], [0, 1, 0])
         self.assertEqual(set(verify_temporal(package, q, r)[1]), {dg(cbor(s)) for s in base.start})
         # Each one-step witness fits on its own. Together they need four states.
-        body = parse(q, 1, VERSION)
+        body = parse(q, TEMPORAL_QUERY)
         body[4][1] = 3
-        forged_query = pack(1, body, VERSION)
-        raw = parse(r, 2, VERSION)
+        forged_query = pack(TEMPORAL_QUERY, body)
+        raw = parse(r, TEMPORAL_RESULT)
         raw[1] = dg(forged_query)
         with self.assertRaisesRegex(ValueError, "STATE_BUDGET"):
-            verify_temporal(package, forged_query, pack(2, raw, VERSION))
+            verify_temporal(package, forged_query, pack(TEMPORAL_RESULT, raw))
 
         _, q, r, partial = solve_temporal(package, 0, [[], [guard]], [], LIMITS)
         self.assertEqual(partial[:3], [0, 0, 1])
-        raw = parse(r, 2, VERSION)
+        raw = parse(r, TEMPORAL_RESULT)
         raw[4] = 3
         with self.assertRaisesRegex(ValueError, "VERDICT"):
-            verify_temporal(package, q, pack(2, raw, VERSION))
+            verify_temporal(package, q, pack(TEMPORAL_RESULT, raw))
 
     def test_case_byte_budget_charges_the_serialized_case(self):
         guard = [10, self.pulse, 5, 2]
