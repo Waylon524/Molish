@@ -32,6 +32,8 @@ bin/molish check examples/author/receptor-ligand.mol
 
 解压后可将 `bin` 加入 PATH。在 Windows 上可用 `python bin/molish`。v1.0 固定了作者工具与标准库的版本，模型与证明均使用 v1.0 格式。[v1.0 发布与升级说明](docs/releases/v1.0.md)
 
+命令行下载包附带快速入门、五任务研究和基准测量的输入。要运行本页的其他示例或动画，请使用[完整源码](https://github.com/Waylon524/Molish/tree/v1.0)。
+
 在这个模型中，R1 和 R2 都能识别 L2，初态只有 L1 在场。下面两个查询来自示例文件。
 
 ```mol
@@ -145,6 +147,8 @@ bin/molish check examples/author/receptor-ligand.mol
 ```
 
 Add the extracted `bin` directory to PATH if desired. On Windows, run `python bin/molish`. The CLI and bundled author library are versioned together. MolIR and certificates share the v1.0 format. [Release and upgrade notes](docs/releases/v1.0.md)
+
+The CLI download includes inputs for the quick start, five-task study and benchmarks. Use the [full source tree](https://github.com/Waylon524/Molish/tree/v1.0) for the other examples and animation demos on this page.
 
 In this model, both R1 and R2 recognize L2. Only L1 is initially present. Try these two queries from the file.
 

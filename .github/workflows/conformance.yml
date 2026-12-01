@@ -30,6 +30,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - name: Check source conformance and the reference replay
+        run: |
+          python engine/verify_core.py
+          python engine/verify_format.py
+          python -m unittest discover -s engine
+          python engine/export_enzyme.py | cmp - engine/enzyme-trace.json
       - name: Build and check the exact distribution
         shell: bash
         env:
@@ -45,8 +51,8 @@ jobs:
           fi
           tar -xzf molish-*.tar.gz
           cd molish-*/
+          [[ ! -e replay && ! -e spatial ]]
+          test -z "$(find . \( -name '*.scene.json' -o -name 'enzyme-trace.json' \) -print -quit)"
+          identity='from molish_version import BUILD_ID; print(BUILD_ID)'
+          diff <(cd "$GITHUB_WORKSPACE/engine" && python -c "$identity") <(cd engine && python -c "$identity")
           python tools/check_distribution.py
-          python engine/verify_core.py
-          python engine/verify_format.py
-          python -m unittest discover -s engine
-          python engine/export_enzyme.py | cmp - engine/enzyme-trace.json
