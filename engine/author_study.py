@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from author import compile_file
+from author import AuthorModel
 from author_readouts import distinct_keys, nonempty, object_fields
 from author_verify import provenance
 from molish import add_check_options, check_exit_code, check_queries
@@ -101,13 +101,17 @@ def run_study(path, *, output=None):
                     if "sha256" in ref and digest != ref["sha256"]:
                         raise ValueError(f"{field} SHA-256 mismatch at {source}")
                     files[field] = {"path": ref["path"], "sha256": digest}
-                    snapshot = Path(temp) / (field + source.suffix)
-                    snapshot.write_bytes(data)
                     if field == "model":
-                        model_path = snapshot
+                        model = AuthorModel()
+                        model.read(data.decode("utf-8"), source)
+                        if model.import_digests:
+                            files[field]["imports"] = model.import_digests
+                            inputs.update(source.resolve().parent / name for name in model.import_digests)
                     else:
+                        snapshot = Path(temp) / (field + source.suffix)
+                        snapshot.write_bytes(data)
                         options["readouts" if field == "readouts" else "entity_refs"] = snapshot
-                report = check_queries(*compile_file(model_path), **options)
+                report = check_queries(model, *model.package(), **options)
             expected = task.get("expect", [])
             if not isinstance(expected, list):
                 raise ValueError("expect must be a list of report assertions")

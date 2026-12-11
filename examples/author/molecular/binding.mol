@@ -1,0 +1,5 @@
+# Requires Receptor, Ligand, the recognizes relation and the two state fields.
+predicate available(r: Receptor, l: Ligand) =
+    recognizes(r, l)
+    & is(Availability, l, present)
+    & is(Activity, r, resting)

@@ -5,6 +5,7 @@ from itertools import groupby
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from author_syntax import instantiate, read_declarations
 from author_symbols import symbol_source
 from author_evidence import KINDS, STANCES, lower_evidence, source_record
 from author_counts import COMPARISONS, Counter, comparison, event_count_cap, linear, natural
@@ -145,6 +146,8 @@ class AuthorModel:
     uses_occupancy: bool = False
     imports_occupancy: bool = False
     templates: dict = field(default_factory=dict)
+    predicates: dict = field(default_factory=dict)  # parameter groups and typed primitive guards
+    import_digests: dict = field(default_factory=dict)
     rules: dict = field(default_factory=dict)     # rule -> (MolIR record, source template)
     rule_parameters: dict = field(default_factory=dict)
     queries: dict = field(default_factory=dict)
@@ -162,7 +165,7 @@ class AuthorModel:
     def unused(self, name):
         require(name not in {"actor", "site", "track"} and not any(name in table for table in
                 (self.entities, self.groups, self.slots, self.fields, self.relations,
-                 self.templates, self.rules, self.queries, self.invariants, self.sources, self.counters)),
+                 self.templates, self.predicates, self.rules, self.queries, self.invariants, self.sources, self.counters)),
                 f"duplicate or reserved name {name}")
 
     def allocate_relations(self, count):
@@ -205,6 +208,12 @@ class AuthorModel:
         return field, term, field.values.index(label)
 
     def instructions(self, op, args, env, effect=False, *, mechanism=False):
+        if op in self.predicates:
+            require(not effect, f"predicate {op} can only be read")
+            guards = instantiate(self, op, args, env)
+            if mechanism and any(map(reads_occupancy, guards)):
+                self.uses_occupancy = True
+            return guards
         if op in ("increase by", "decrease by"):
             name, amount = args
             require(effect and name in self.counters, f"expected a counter update for {name}")
@@ -284,6 +293,9 @@ class AuthorModel:
     def condition_calls(self, raw):
         for item in raw.split("&"):
             text = item.strip()
+            if (match := re.fullmatch(rf"({NAME})\s*\(\s*\)", text)) and match[1] in self.predicates:
+                yield (match[1], []), text
+                continue
             if not text.startswith("all "):
                 yield expression(text), text
                 continue
@@ -306,9 +318,10 @@ class AuthorModel:
             sort, kind, _ = self.groups[group]
             inner_env = {**env, member: (kind, LOCAL, group)}
             op, args = call(predicate)
-            require(op in self.relations or (op == "is" and len(args) == 3 and args[0] in self.fields),
+            require(op in self.predicates or op in self.relations or (op == "is" and len(args) == 3 and args[0] in self.fields),
                     "count expects a typed relation or a per-member state predicate")
-            atoms = self.instructions(op, args, inner_env)
+            atoms = unique(self.instructions(op, args, inner_env))
+            require(all(atom[0] in (2, 3) for atom in atoms), "count expects only relation or per-member state tests")
             require(all(LOCAL in atom[2] for atom in atoms), f"count predicate must reference {member}")
             yield [COUNT_MEMBERS, sort, atoms, COMPARISONS.index(comparison_op), natural(threshold)], source
         else:
@@ -574,6 +587,18 @@ class AuthorModel:
                     self.read_initial(raw[5:], start)
             else:
                 self.read_initial(raw, self.initial)
+        elif match := re.fullmatch(rf"predicate ({NAME})\(([^()]*)\)\s*=\s*(.+)", line):
+            name, raw, body = match.groups()
+            self.unused(name)
+            require(name not in BUILTIN_CALLS | {"count", "occurs", "latest", "initial"},
+                    f"reserved predicate name {name}")
+            params = parameters(raw)
+            env, _ = self.parameter_env(params)
+            guards = []
+            for (op, args), _ in self.condition_calls(body):
+                require(op != name, f"recursive predicate {name}")
+                guards.extend(self.instructions(op, args, env))
+            self.predicates[name] = (params, unique(guards))
         elif match := re.fullmatch(rf"(template|rule) ({NAME})(?:\(([^()]*)\))? (.+)", line):
             self.rule(match[2], parameters(match[3]), match[4], match[1] == "template")
         elif match := re.fullmatch(rf"query (?:(any|each) )?({NAME})(?:\(([^()]*)\))?\s*=\s*(.+)", line):
@@ -703,13 +728,7 @@ class AuthorModel:
         return unique(states)
 
     def read(self, source, filename):
-        for number, raw in enumerate(source.splitlines(), 1):
-            line = raw.strip() if raw.lstrip().startswith("source ") else raw.partition("#")[0].strip()
-            if line:
-                try:
-                    self.statement(line)
-                except ValueError as error:
-                    raise ValueError(f"{filename}:{number}: {error}") from None
+        read_declarations(self, source, filename)
 
     def package(self):
         require(self.name and self.entities, "model and at least one entity required")

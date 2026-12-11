@@ -1,0 +1,19 @@
+model ReceptorLigand
+entities Receptor = R1, R2
+entities Ligand = L1, L2
+state Activity of Receptor = resting, active
+static recognizes(Receptor, Ligand)
+fact recognizes(R1, L1) & recognizes(R1, L2) & recognizes(R2, L2)
+state Availability of Ligand = absent, present
+initial is(Availability, L1, present)
+
+import molecular.binding
+
+rule activate(r: Receptor, l: Ligand)
+    when available(r, l)
+    -> set(Activity, r, active)
+
+query candidates(r: Receptor, l: Ligand) = available(r, l)
+query activated = is(Activity, R1, active)
+invariant no_wrong_pair = not (available(R2, L1))
+expect reachable activated
