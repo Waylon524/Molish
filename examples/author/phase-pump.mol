@@ -1,0 +1,27 @@
+# Up to 300 forward turnovers of one Na/K pump with finite, closed ion pools.
+# Four events group ion binding, occlusion, phosphorylation and release.
+# Voltage, rates, reverse cycling and other ion transport are outside this model.
+# Garrahan & Glynn, doi:10.1113/jphysiol.1967.sp008297; Kanai et al., PMID 24089211.
+model SodiumPotassiumPump
+entities Compartment = Cytosol, Outside
+entities Transporter = Pump
+state Gate of Pump = inward, sodium_occluded, outward, potassium_occluded
+counter NaIn of Cytosol unit ion max 900
+counter NaHeld of Pump unit ion max 3
+counter NaOut of Outside unit ion max 900
+counter KOut of Outside unit ion max 600
+counter KHeld of Pump unit ion max 2
+counter KIn of Cytosol unit ion max 600
+counter ATP of Cytosol unit adenylate max 300
+counter ADP of Cytosol unit adenylate max 300
+initial NaIn = 900 & KOut = 600 & ATP = 300
+
+rule load_na when is(Gate, inward) & NaIn >= 3 & ATP >= 1 -> decrease NaIn by 3 & increase NaHeld by 3 & decrease ATP by 1 & increase ADP by 1 & set(Gate, sodium_occluded)
+rule release_na when is(Gate, sodium_occluded) & NaHeld >= 3 -> decrease NaHeld by 3 & increase NaOut by 3 & set(Gate, outward)
+rule load_k when is(Gate, outward) & KOut >= 2 -> decrease KOut by 2 & increase KHeld by 2 & set(Gate, potassium_occluded)
+rule release_k when is(Gate, potassium_occluded) & KHeld >= 2 -> decrease KHeld by 2 & increase KIn by 2 & set(Gate, inward)
+
+theorem ratio = when is(Gate, inward) then 2 * NaOut == 3 * KIn by induction
+invariant exchange_at_reset = not (is(Gate, inward) & 2 * NaOut != 3 * KIn)
+possible mismatch = is(Gate, inward) & 2 * NaOut != 3 * KIn
+expect unreachable mismatch
