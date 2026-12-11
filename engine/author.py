@@ -148,6 +148,12 @@ class AuthorModel:
     templates: dict = field(default_factory=dict)
     predicates: dict = field(default_factory=dict)  # parameter groups and typed primitive guards
     import_digests: dict = field(default_factory=dict)
+    mechanisms: dict = field(default_factory=dict)
+    refinements: dict = field(default_factory=dict)
+    numeric_properties: dict = field(default_factory=dict)
+    properties: dict = field(default_factory=dict)
+    discoveries: list = field(default_factory=list)
+    obligations: list = field(default_factory=list)
     rules: dict = field(default_factory=dict)     # rule -> (MolIR record, source template)
     rule_parameters: dict = field(default_factory=dict)
     queries: dict = field(default_factory=dict)
@@ -171,7 +177,7 @@ class AuthorModel:
         require(name not in {"actor", "site", "track"} and not any(name in table for table in
                 (self.entities, self.groups, self.slots, self.fields, self.relations,
                  self.templates, self.predicates, self.rules, self.queries, self.invariants, self.theorems,
-                 self.sources, self.counters)),
+                 self.sources, self.counters, self.numeric_properties, self.properties, self.refinements, self.mechanisms)),
                 f"duplicate or reserved name {name}")
 
     def allocate_relations(self, count):
@@ -472,11 +478,22 @@ class AuthorModel:
         self.unused(name)
         env, binders = self.parameter_env(params, is_template)
 
+        counts = []
+
+        def read_guards(raw):
+            parsed = []
+            for part in split_outer(raw, "&"):
+                if not is_template and re.match(rf"count\s*\(\s*{NAME}\s*:", part):
+                    counts.extend(g for g, _ in self.state_conditions(part, env))
+                else:
+                    parsed.extend(invocation for invocation, _ in self.condition_calls(part))
+            return parsed
+
         origin = None
         if body.startswith("when "):
             pieces = body[5:].split(" -> ")
             require(len(pieces) == 2, "expected when conditions -> effects")
-            guards = [invocation for invocation, _ in self.condition_calls(pieces[0])]
+            guards = read_guards(pieces[0])
             writes = calls(pieces[1])
         else:
             require(not is_template and body.startswith("= "), "expected a rule body")
@@ -502,9 +519,10 @@ class AuthorModel:
 
             guards = expand(source_guards)
             if separator:
-                guards.extend(invocation for invocation, _ in self.condition_calls(extra))
+                guards.extend(read_guards(extra))
             writes = expand(source_writes) + (calls(extra_writes) if more_writes else [])
         conditions = [g for op, args in guards for g in self.instructions(op, args, env, mechanism=not is_template)]
+        conditions.extend(counts)
         effects = [e for op, args in writes for e in self.instructions(op, args, env, True, mechanism=not is_template)]
         if is_template:
             self.templates[name] = (params, guards, writes)
@@ -512,9 +530,10 @@ class AuthorModel:
             rid = len(self.rules) + 1
             self.rules[name] = (template(rid, binders, unique(conditions), unique(effects)), origin)
             self.rule_parameters[name] = list(params)
-            entity_ops = [op for op in conditions if op[0] not in (0, 7)] + [op for op in effects if op[0] in (1, 2)]
+            entity_ops = [op for op in conditions if op[0] not in (0, 7, COUNT_MEMBERS)] + [op for op in effects if op[0] in (1, 2)]
             used = {i for op in entity_ops
                     for var, i in (op[1:] if op[0] in (4, 9) else op[-1]) if var}
+            used.update(i for count in counts for atom in count[2] for var, i in atom[2] if var == 1)
             for i, arg in enumerate(params):
                 if i not in used:
                     self.diagnostics.append(f"rule {name}: unused parameter {arg}")
@@ -607,6 +626,21 @@ class AuthorModel:
             self.predicates[name] = (params, unique(guards))
         elif match := re.fullmatch(rf"(template|rule) ({NAME})(?:\(([^()]*)\))? (.+)", line):
             self.rule(match[2], parameters(match[3]), match[4], match[1] == "template")
+        elif match := re.fullmatch(rf"property ({NAME})(?:\(([^()]*)\))?\s*=\s*(.+)", line):
+            from response import parse_property
+            self.unused(match[1])
+            self.properties[match[1]] = parse_property(self, *match.groups())
+        elif match := re.fullmatch(r"#discover (conservation|invariants|dependencies)", line):
+            if match[1] not in self.discoveries:
+                self.discoveries.append(match[1])
+        elif match := re.fullmatch(rf"#obligations ({NAME})", line):
+            if match[1] not in self.obligations:
+                self.obligations.append(match[1])
+        elif (match := re.fullmatch(rf"(theorem|invariant|always) ({NAME})\s*=\s*(.+)", line)) and (
+                "%" in match[3] or (match[1] == "theorem" and match[3].startswith("when "))):
+            from arithmetic_v2 import parse_numeric
+            self.unused(match[2])
+            self.numeric_properties[match[2]] = parse_numeric(self, match[2], match[3])
         elif match := re.fullmatch(rf"theorem ({NAME})\s*=\s*(.+)", line):
             from induction import parse_theorem
             name, body = match.groups()
