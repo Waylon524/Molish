@@ -1,0 +1,14 @@
+model Assembly
+entities Compartment = Cell
+counter Free of Cell unit molecule max 4096
+counter Complex of Cell unit molecule max 2048
+initial Free = 4096
+
+rule pair when Free >= 2 -> decrease Free by 2 & increase Complex by 1
+rule separate when Complex >= 1 -> increase Free by 2 & decrease Complex by 1
+
+#discover conservation
+#discover invariants
+#discover dependencies
+possible overfull = Free >= 1 & Complex >= 2048
+expect unreachable overfull
