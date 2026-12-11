@@ -1,0 +1,13 @@
+# Each event processes one molecule. The theorems do not assume either pool size.
+model InductiveProcessing
+entities Compartment = Pool
+counter Fresh of Pool unit molecule max 10000
+counter Done of Pool unit molecule max 10000
+initial case Fresh = 32
+initial case Fresh = 5000 & Done = 5
+
+rule process when Fresh >= 1 -> decrease Fresh by 1 & increase Done by 1
+
+theorem conserved = Fresh + Done == initial(Fresh + Done) by induction
+theorem progress = Done >= initial(Done) by induction
+theorem remaining = Fresh <= initial(Fresh) by induction
