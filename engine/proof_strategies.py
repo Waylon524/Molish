@@ -2,27 +2,8 @@
 
 from dataclasses import replace
 
-from arithmetic_v2 import discover, numeric_case, prove_numeric
+from arithmetic_v2 import discover, prove_numeric
 from author_counts import COMPARISONS
-from population_symmetry import population_case
-
-
-def strategy(context, target, forbid, allowed):
-    linear = context.strategy(target[1], allowed)
-
-    def attempt(start, remaining):
-        if linear:
-            result, usage = linear(start, remaining)
-            if result is not None:
-                return result, usage
-        usage = dict(states=0, checks=0, ruleBindingsTested=0, targetBindingsTested=0)
-        for search in (numeric_case, population_case):
-            result = search(context.engine, start, target, forbid, remaining)
-            if result is not None:
-                kind, proof, usage["states"], usage["checks"] = result
-                return (kind, proof), usage
-        return None, usage
-    return attempt
 
 
 def with_discoveries(model, engine, extra, max_checks):

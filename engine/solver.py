@@ -161,7 +161,7 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compac
         return spend(2, goal_plan.size - consumed), None
 
     def search(start):
-        nonlocal tested, plans, writers, count_writers, equivalent_skips
+        nonlocal tested, goals_tested, plans, writers, count_writers, equivalent_skips
         if conflict is not None:
             case = [start, 4, conflict[0]]
             if len(cbor(case)) <= limits[3] - used[3]:
@@ -215,6 +215,24 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compac
             if case is not None and not prefer_terminal_closure(engine, start, target, forbid, case, checks):
                 spend(2, checks)
                 return case, 0
+        if compact and case_initial is None:
+            # Prefer a direct contradiction or a single preserved sum to a table
+            # of controller values or a whole quotient graph. The root is paid for.
+            from arithmetic_v2 import numeric_case
+            from population_symmetry import population_case
+            remaining = [limit - charged for limit, charged in zip(limits, used)]
+            remaining[1] += 1
+            usage = {}
+            candidate = numeric_case(engine, start, target, forbid, remaining)
+            if candidate is None:
+                candidate = population_case(engine, start, target, forbid, remaining, usage=usage)
+            if candidate is not None:
+                kind, proof, states, checks = candidate
+                if not spend(1, states - 1) or not spend(2, checks):
+                    raise ValueError("compact proof exceeded its reservation")
+                tested += usage.get("rules", 0)
+                goals_tested += usage.get("goals", 0)
+                return [start, kind, proof], 0
         checked, binding = match(start)
         if not checked:
             return None, 4

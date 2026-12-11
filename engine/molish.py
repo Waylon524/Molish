@@ -24,7 +24,7 @@ from molir import (applicable_claim_ids, dg, pack, pack_state_query, parse, repl
                    verify_unwritten)
 from molish_version import VERSION
 from proof_context import ProofContext
-from proof_strategies import add_properties, property_lines, strategy as proof_strategy, with_discoveries
+from proof_strategies import add_properties, property_lines, with_discoveries
 from solver import RuleBindings, bounded
 from temporal_bindings import HISTORY_OPS
 
@@ -323,7 +323,7 @@ def _check_concrete(model, package, engine, max_checks=100_000, *, contact_views
             case_engine, verified_cases = verify_temporal(package, query, result)
         else:
             query = pack_state_query(model_digest, quantifier, target, forbid, limits)
-            strategy = None if closure_only else proof_strategy(context, target, forbid, model.lemma_premises.get(name))
+            strategy = None if closure_only else context.strategy(target[1], model.lemma_premises.get(name))
             decision = bounded(engine, quantifier, target, limits, forbid, stats=stats, compact=not closure_only,
                                local_case=strategy, all_initials=all_initials, required_initials=required_initials)
             result = pack(2, [model_digest, dg(query), *decision])

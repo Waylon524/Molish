@@ -172,11 +172,11 @@ def check_population(engine, start, target, forbid, proof, limits):
             "populationSize": len(engine.sort[sort]), "classes": len(classes)}
 
 
-def population_case(engine, start, target, forbid, remaining):
+def population_case(engine, start, target, forbid, remaining, *, usage=None):
     """Attempt quotient BFS only on populations with global control or aggregate guards."""
     if not engine.rules or not engine.rels:
         return None
-    # Keep existing small-model and purely local certificate choices stable.
+    # Purely local populations already have a cheaper per-member strategy.
     if not (engine.slots or engine.count or any(not b or any(g[0] == OP for g in gs)
                                                 for b, gs, _ in engine.rules.values())):
         return None
@@ -189,10 +189,11 @@ def population_case(engine, start, target, forbid, remaining):
     first = _encode(classes, start)
     parents = {first[0]: None}
     queue = deque([(start, *first)])
-    checks = 0
+    checks = goals = 0
     while queue:
         state, key, representatives = queue.popleft()
         for binding in _bindings(target[0], representatives):
+            goals += 1
             checks += 1
             if checks > remaining[2]:
                 return None
@@ -204,6 +205,8 @@ def population_case(engine, start, target, forbid, remaining):
                 proof = [events[::-1], binding]
                 if len(cbor([start, 0, proof])) > remaining[3]:
                     return None
+                if usage is not None:
+                    usage.update(goals=goals, rules=checks - goals)
                 return 0, proof, len(parents), checks
         for rid, (binders, _, _) in sorted(engine.rules.items()):
             for binding in _bindings(binders, representatives):
@@ -223,5 +226,7 @@ def population_case(engine, start, target, forbid, remaining):
                 queue.append((successor, next_key, members))
     proof = sorted(parents)
     if len(cbor([start, 12, proof])) <= remaining[3]:
+        if usage is not None:
+            usage.update(goals=goals, rules=checks - goals)
         return 12, proof, len(proof), checks
     return None
