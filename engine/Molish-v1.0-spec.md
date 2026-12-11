@@ -1,6 +1,6 @@
 # Molish 语言与机器格式规范
 
-适用于 Molish v1.2 核查器和 v1.0 二进制封包。v1.2 增加了组合线性证明（案例类型 9）和计数归纳定理（封包种类 15、16）。v1.1 的成员计数上限和结合容量证明（案例类型 7、8）仍可核查。
+适用于 Molish v2.0 核查器和 v1.0 二进制封包。与本文配套的 [v2.0 扩展规范](Molish-v2.0-extensions.md) 定义封包种类 17–25、普通状态结果的案例类型 10–12 和规则中的成员计数守卫。原有封包与测试向量沿用原编号。
 
 Molish 以带类型的有限机制模型 MolIR 为执行核心，并记录生物定义、证据与跨层轨迹投影。L2–L4 仍是近期验证重点，L1 的身份和计数继续服务生化原理，L5 可作为包含局部过程的环境。L0 到 L6 的编号用于标注观察和建模尺度。原子机制和组织动力学可以通过各自的模型配置扩展。
 
@@ -25,6 +25,17 @@ Molish 以带类型的有限机制模型 MolIR 为执行核心，并记录生物
 | 12 全路径查询 | `[name, predicateQueryBytes]` |
 | 13 全路径单初态证书 | `[queryDigest, caseId, kind, payload]` |
 | 14 见证子序列证书 | `[modelDigest, queryDigest, resultDigest, caseId, selectedStep, retainedSteps]` |
+| 15 计数归纳查询 | `[modelDigest, [name, op, expression]]` |
+| 16 计数归纳结果 | `[modelDigest, queryDigest, verdict, rows]` |
+| 17 条件或同余性质查询 | `[modelDigest, statement, maxChecks]` |
+| 18 条件或同余性质结果 | `[modelDigest, queryDigest, verdict, cases]` |
+| 19 全路径时序性质查询 | `[modelDigest, property, limits]` |
+| 20 全路径时序性质结果 | `[queryDigest, verdictText, rows]` |
+| 21 跨层模拟查询 | `[fineDigest, refinement, limits]` |
+| 22 跨层模拟结果 | `[fineDigest, queryDigest, verdict, proof]` |
+| 23 开放世界模型族 | `[baseModelBytes, openRelationIds, deniedFacts]` |
+| 24 开放世界查询 | `[familyDigest, worldLimit, innerKind, fields]` |
+| 25 开放世界结果 | `[familyDigest, queryDigest, answer, results]` |
 
 模型包的第一个字段直接保存 MolIR 的固定元组。模型摘要覆盖规则、初态、定义锁、展开选择和证据。查询绑定完整模型的 SHA-256，结果同时绑定完整模型和查询的 SHA-256。
 
@@ -186,6 +197,7 @@ core = [entities, domains, slots, evidence, modules, coverage, gaps, spatial]
 | 比较有限计数 | `[7,comparison,left,right]`。比较码 0 至 5 为等于、不等于、小于、小于等于、大于、大于等于 |
 | 关系键待填 | `[8,rel,keyIndex,terms]`，键索引从 0 起，参数与所选键位匹配，当前状态找不到该键时为真 |
 | 两个实体不同 | `[9,leftTerm,rightTerm]` |
+| 当前成员数 | `[12,sortId,atoms,comparison,threshold]`，在规则前态求值，见 [v2.0 扩展规范](Molish-v2.0-extensions.md) |
 
 计数表达式为 `[unit,constant,[[counter,coefficient],…]]`。常量和系数为无符号整数、系数为正，所有引用计数器的单位必须与表达式一致。比较的两边单位相同。表达式实际按整数精确求值。引用用只读计数器可以让同一模板按上下文变更一个有单位的消耗量。
 
@@ -373,7 +385,7 @@ core = [entities, domains, slots, evidence, modules, coverage, gaps, spatial]
 
 #### 当前状态的成员计数
 
-目标条件 `[12,sortId,atoms,comparison,threshold]` 统计该有限类型中满足所有 `atoms` 的不同实体，每个实体计一次。空匹配集的计数为 0。比较编号依次为 `== != < <= > >=`，阈值为 32 位无符号整数。`atoms` 是非空的关系条件列表，每项采用 `[2或3,relationId,terms]` 表示元组存在或缺失。至少一处项必须为该计数局部的成员 `[2,0]`，在同一条件中重复出现时取同一实体。其余项可以是有类型的常量 `[0,id]` 或外层目标变量 `[1,index]`。各位置与被引用关系的类型逐项一致。默认枚举值编译成该成员所有非默认标记都缺失。计数从当前生物状态读出，不引入额外的状态坐标。
+目标条件或有限规则模板守卫 `[12,sortId,atoms,comparison,threshold]` 统计该有限类型中满足所有 `atoms` 的不同实体，每个实体计一次。空匹配集的计数为 0。比较编号依次为 `== != < <= > >=`，阈值为 32 位无符号整数。`atoms` 是非空的关系条件列表，每项采用 `[2或3,relationId,terms]` 表示元组存在或缺失。每个原子至少有一项必须为该计数局部的成员 `[2,0]`，在同一条件中重复出现时取同一实体。其余项可以是有类型的常量 `[0,id]` 或外层目标或规则的绑定变量 `[1,index]`。各位置与被引用关系的类型逐项一致。默认枚举值编译成该成员所有非默认标记都缺失。计数从当前生物状态读出，不引入额外的状态坐标。
 
 状态查询与时序查询均可使用成员计数。一次目标候选检查可能读取多个成员，预算按候选计量。
 
