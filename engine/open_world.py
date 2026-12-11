@@ -28,7 +28,7 @@ def _facts(base, ids, denied):
     _require(ids and ids == sorted(set(ids)) and all(i in engine.rels and engine.rels[i][1] == 0 for i in ids),
              "expected distinct static relations")
     false = {(rid, tuple(args)) for rid, args in denied}
-    _require(list(map(lambda f: [f[0], list(f[1])], sorted(false))) == denied and not false & engine.static and
+    _require([[rid, list(args)] for rid, args in sorted(false)] == denied and not false & engine.static and
              all(i in ids and engine.typed(i, args) for i, args in false), "invalid negative facts")
     known = engine.static | false
     unknown = []
@@ -92,7 +92,7 @@ def verify_worlds(package, query, result):
     unknown = _facts(base, ids, denied)
     total = 1 << len(unknown)
     model_id, limit, kind, fields = parse(query, WORLD_QUERY)
-    _require(model_id == dg(package) and kind in (1, 10) and type(limit) is int and 1 <= limit <= MAX_WORLDS,
+    _require(model_id == dg(package) and kind in (1, 10, 19) and type(limit) is int and 1 <= limit <= MAX_WORLDS,
              "invalid query or family binding")
     mid, qid, answer, proofs = parse(result, WORLD_RESULT)
     _require((mid, qid) == (model_id, dg(query)) and isinstance(proofs, list)
@@ -112,7 +112,7 @@ def _aggregate(package, limit, rows, total, names):
     summary = _summary(values, total)
     inner = decode_cbor(bytes.fromhex(rows[0]["queryCbor"]))
     kind, fields = inner[3], inner[4][1:]
-    _require(kind in (1, 10), "unsupported aggregate query")
+    _require(kind in (1, 10, 19), "unsupported aggregate query")
     question = pack(WORLD_QUERY, [dg(package), limit, kind, fields])
     proofs = [bytes.fromhex(row["resultCbor"]) for row in rows]
     result = pack(WORLD_RESULT, [dg(package), dg(question), ANSWERS.index(summary["verdict"]), proofs])
@@ -161,8 +161,11 @@ def check_worlds(model, package, options, limit, check):
     for group in ("properties", "inevitable"):
         for name in first.get(group, {}):
             values = [w["report"][group][name]["verdict"] for w in worlds]
-            result.setdefault(group, {})[name] = {**_summary(values, total), "worldVerdicts": values,
-                                                  "sensitivity": _sensitivity(values, names)}
+            if group == "properties":
+                row = _aggregate(package, limit, [w["report"][group][name] for w in worlds], total, names)
+            else:
+                row = {**_summary(values, total), "worldVerdicts": values, "sensitivity": _sensitivity(values, names)}
+            result.setdefault(group, {})[name] = row
     if "initialCases" in first:
         result["initialCases"] = first["initialCases"]
     return result

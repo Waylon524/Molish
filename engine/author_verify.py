@@ -13,7 +13,7 @@ from count_bound import count_bound_checks
 from finite import Engine, cbor, closure_checks_per_state
 from molir import (AF_QUERY, TEMPORAL_QUERY_PREFIX, decode_cbor, dg, parse,
                       replay_witness, verify_capacity_bound, verify_chain, verify_closure, verify_conservation, verify_count_bound,
-                      verify_derivation, verify_key_conflict, verify_query, verify_unwritten)
+                      verify_derivation, verify_extended_case, verify_key_conflict, verify_query, verify_unwritten)
 from linear_proof import cost as derivation_cost
 from molish_version import BUILD_ID, VERSION
 from unwritten import writer_restrictions
@@ -86,6 +86,15 @@ def verify_certificate(package, query, result):
         from open_world import WORLD_QUERY, verify_worlds
         if isinstance(fields, list) and fields[:4] == ["Molish", 1, 0, WORLD_QUERY]:
             return "open-world result", verify_worlds(package, query, result)
+        from arithmetic_v2 import NUMERIC_QUERY, verify_numeric
+        if isinstance(fields, list) and fields[:4] == ["Molish", 1, 0, NUMERIC_QUERY]:
+            return "numeric property", verify_numeric(package, query, result)
+        from response import PROPERTY_QUERY, verify_property
+        if isinstance(fields, list) and fields[:4] == ["Molish", 1, 0, PROPERTY_QUERY]:
+            return "path property", verify_property(package, query, result)
+        from refinement import REFINEMENT_QUERY, verify_refinement
+        if isinstance(fields, list) and fields[:4] == ["Molish", 1, 0, REFINEMENT_QUERY]:
+            return "refinement", verify_refinement(package, query, result)
         from induction import INDUCTION_QUERY, verify_induction
         if isinstance(fields, list) and fields[:4] == ["Molish", 1, 0, INDUCTION_QUERY]:
             return "induction theorem", verify_induction(package, query, result)
@@ -119,15 +128,23 @@ def _verify_state_result(package, query, result):
     outcomes = set()
     readers = {0: replay_witness, 1: verify_closure, 2: verify_unwritten, 3: verify_chain,
                4: verify_key_conflict, 5: verify_conservation, 7: verify_count_bound, 8: verify_capacity_bound,
-               9: verify_derivation}
+               9: verify_derivation, 10: verify_extended_case, 11: verify_extended_case, 12: verify_extended_case}
     states = checks = 0
-    share_checks = any(case[1] in (7, 8, 9) for case in cases)
+    share_checks = any(case[1] in (7, 8, 9, 10, 11, 12) for case in cases)
     for start, kind, proof in cases:
         case_id = dg(cbor(start))
         if case_id not in initials or case_id in checked or kind not in readers:
             raise ValueError("invalid initial case or unsupported proof kind")
         checked.add(case_id)
-        if kind == 9:
+        if kind == 12:
+            from population_symmetry import population_cost
+            n_states, n_checks = population_cost(engine, target, proof)
+            states += n_states
+        elif kind in (10, 11):
+            from phase_induction import _phase_cost
+            n_checks = _phase_cost(engine, len(proof[2])) if kind == 10 else 1 + len(engine.rules)
+            states += 1
+        elif kind == 9:
             n_states, n_checks = derivation_cost(engine, proof)
             states += n_states
         else:
@@ -147,7 +164,7 @@ def _verify_state_result(package, query, result):
                 checks += count_bound_checks(proof[1])
             elif kind == 8:
                 checks += capacity_checks(engine, proof)
-            elif kind == 9:
+            elif kind in (9, 10, 11, 12):
                 checks += n_checks
             else:
                 checks += 1

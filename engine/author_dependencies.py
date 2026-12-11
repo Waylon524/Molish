@@ -82,6 +82,10 @@ def _proof(row, model, kind):
         return proof
     if row["verdict"] == "YES":
         return {"kind": "counterexample" if kind in ("invariant", "lemma") else "witness"}
+    for field in ("populationProof", "numericProof"):
+        if field in row:
+            details = row[field]
+            return {"kind": details["kind"], "checkedRules": list(model.rules), "details": details}
     if "derivation" in row:
         return {"kind": "derivation", "checkedRules": row["derivation"]["rules"], **row["derivation"]}
     if "conservation" in row:

@@ -20,10 +20,11 @@ from conservation import counter_disequality
 from contact_projection import project_contacts
 from finite import Engine, cbor
 from molir import (applicable_claim_ids, dg, pack, pack_state_query, parse, replay_witness, verify_capacity_bound,
-                   verify_chain, verify_closure, verify_conservation, verify_count_bound, verify_derivation, verify_key_conflict,
+                   verify_chain, verify_closure, verify_conservation, verify_count_bound, verify_derivation, verify_extended_case, verify_key_conflict,
                    verify_unwritten)
 from molish_version import VERSION
 from proof_context import ProofContext
+from proof_strategies import add_properties, property_lines, strategy as proof_strategy, with_discoveries
 from solver import RuleBindings, bounded
 from temporal_bindings import HISTORY_OPS
 
@@ -97,10 +98,12 @@ def _check_concrete(model, package, engine, max_checks=100_000, *, contact_views
                   analysis_budget=DEFAULT_ANALYSIS_BUDGET, block_max_size=None, compare_when=None,
                   readouts=None, withdrawals=(), thresholds=(), align_cycles=(), cycle_bindings=(),
                   cycle_anchor=None, cycle_length=None, minimal_supports=(), stories=(), observables=(),
-                  entity_refs=None, eventual=(), static_relations=(), dependencies=(), assumptions=(), evidence=()):
+                  entity_refs=None, eventual=(), static_relations=(), dependencies=(), assumptions=(), evidence=(),
+                  discover=()):
     if not 1 <= max_checks < 2**32:
         raise ValueError("max-checks must be a positive 32-bit integer")
-    if not (model.queries or model.invariants or model.theorems or static_relations):
+    if not (model.queries or model.invariants or model.theorems or static_relations or model.numeric_properties
+            or model.properties or model.mechanisms or model.refinements or model.discoveries or discover):
         raise ValueError("no query or invariant declared")
     if not 1 <= binding_budget < 2**32:
         raise ValueError("binding-budget must be a positive 32-bit integer")
@@ -111,6 +114,7 @@ def _check_concrete(model, package, engine, max_checks=100_000, *, contact_views
     readout_document = None
     if readouts is not None:
         model, package, engine, readout_document = with_readouts(model, package, engine, readouts)
+    model, discovery = with_discoveries(model, engine, discover, max_checks)
     available = model.queries.keys() | model.invariants.keys() | model.theorems.keys()
     views = {}
     for view, name in model.directives:
@@ -306,7 +310,7 @@ def _check_concrete(model, package, engine, max_checks=100_000, *, contact_views
             case_engine, verified_cases = verify_temporal(package, query, result)
         else:
             query = pack_state_query(model_digest, quantifier, target, forbid, limits)
-            strategy = None if closure_only else context.strategy(target[1], model.lemma_premises.get(name))
+            strategy = None if closure_only else proof_strategy(context, target, forbid, model.lemma_premises.get(name))
             decision = bounded(engine, quantifier, target, limits, forbid, stats=stats, compact=not closure_only,
                                local_case=strategy, all_initials=all_initials, required_initials=required_initials)
             result = pack(2, [model_digest, dg(query), *decision])
@@ -367,7 +371,10 @@ def _check_concrete(model, package, engine, max_checks=100_000, *, contact_views
                         view["targetBinding"] = row["targetBinding"].copy()
                     row["projection"] = view
             else:
-                if kind == 9:
+                if kind in (10, 11, 12):
+                    checked = verify_extended_case(package, query, result, case_id)
+                    row["populationProof" if kind == 12 else "numericProof"] = checked
+                elif kind == 9:
                     steps = verify_derivation(package, query, result, case_id)
                     row["derivation"] = context.explain(model, start, proof, steps, target, conditions, explainer().linear_text)
                 elif kind == 8:
@@ -501,6 +508,7 @@ def _check_concrete(model, package, engine, max_checks=100_000, *, contact_views
             "invariants": invariants, "expectations": expectations}
     if theorems:
         report["theorems"] = theorems
+    add_properties(property_model, package, engine, report, discovery, max_checks, max_initials, explainer)
     if selected_facts:
         report["staticRelations"] = selected_facts
     if len(initials) == 1:
@@ -677,6 +685,14 @@ def print_comparison(comparison):
 
 
 def negative_detail(outcome):
+    if "populationProof" in outcome:
+        info = outcome["populationProof"]
+        return f"verified {info['states']} symmetry classes of states for {info['populationSize']} members"
+    if "numericProof" in outcome:
+        info = outcome["numericProof"]
+        if info["kind"] == "phase":
+            return f"induction over {len(info['phaseValues'])} controller states"
+        return f"residue {info['initialResidue']} excludes {info['targetResidue']} modulo {info['modulus']}"
     if "derivation" in outcome:
         info = outcome["derivation"]
         reasons = ", ".join(info["premises"])
@@ -744,9 +760,13 @@ def check_exit_code(report, *, all_initials=False, compare_when=None):
         return 3 if incomplete else 0
     statuses = [row["status"] for group in ("invariants", "expectations") for row in report[group].values()]
     statuses.extend(row["status"] for row in report.get("scopedExpectations", []))
-    statuses.extend(row["status"] for row in report.get("theorems", {}).values())
+    for group in ("theorems", "numericProperties", "refinements"):
+        statuses.extend(row["status"] for row in report.get(group, {}).values())
     if "FAIL" in statuses:
         return 1
+    if (not report.get("discovery", {}).get("complete", True)
+            or any(item["verdict"] == "UNKNOWN" for item in report.get("properties", {}).values())):
+        return 3
     analyses = ("reachableBindings", "minimalBlocks", "thresholds", "cycleAlignments", "sourceWithdrawals",
                 "mustReach", "minimalSupports", "observables", "stories")
     if "UNKNOWN" in statuses or any(not row["complete"] for key in analyses for row in report.get(key, [])):
@@ -773,6 +793,8 @@ def add_check_options(check):
                        help="count distinct pattern bindings along a witness: TRACE PATTERN VARIABLE [VARIABLE ...]")
     check.add_argument("--must-reach", dest="eventual", metavar="QUERY", action="append", default=[],
                        help="check eventual satisfaction on every maximal execution, without fairness")
+    check.add_argument("--discover", action="append", default=[], choices=("conservation", "invariants", "dependencies"),
+                       help="infer and check candidate laws or list rule dependencies")
     check.add_argument("--max-worlds", type=int, default=64,
                        help="maximum open-world completions (1 to 4096, default 64)")
     check.add_argument("--max-initials", type=int, help="maximum number of initial cases searched")
@@ -914,6 +936,8 @@ def main():
                 for line in world_lines(report):
                     print(line)
                 sys.exit(check_exit_code(report))
+            for line in property_lines(report):
+                print(line)
             show_initials = "initialCases" in report and (args.all_initials or args.reachable_bindings or "scopedExpectations" in report)
             numbers = print_initial_contexts(report["initialCases"]) if show_initials else None
             for name, outcome in report["queries"].items():

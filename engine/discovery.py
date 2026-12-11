@@ -9,6 +9,7 @@ from fractions import Fraction
 from math import gcd, lcm
 
 from induction import induction_proof
+from member_count import OP as COUNT_MEMBERS
 
 
 class _Limit(Exception):
@@ -120,6 +121,9 @@ def _dependencies(engine, charge):
                 reads.add(("slot", guard[1]))
             elif op in (2, 3, 8):
                 reads.add(("relation", guard[1]))
+            elif op == COUNT_MEMBERS:
+                charge(len(guard[2]))
+                reads.update(("relation", atom[1]) for atom in guard[2])
             elif op == 7:
                 for expr in guard[2:]:
                     charge(len(expr[2]))
