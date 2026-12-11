@@ -10,7 +10,7 @@ molish check examples/author/channel-gating.mol --must-reach transported -o gate
 molish verify gate.json --source examples/author/channel-gating.mol --check-options --must-reach transported
 ```
 
-**Reproducing JSON.** Supply the original trusted manifest or source. For a single check, supply any original `--readouts` and `--entity-refs` paths and put all original nondefault check options after `--check-options`. Verification recomputes the report, including ordinary certificate checks, and compares every JSON value. Whitespace and object key order are immaterial. It rejects mismatched tool/build identity or changed inputs, including a source comment. Keep the exact producing package for byte-reproducible JSON across upgrades. The v1.1 CLI records tool version `1.1.0` and report format `1`. Use the producing build for full-report verification. The v1.1 verifier also checks count-bound and capacity-bound binary certificates (case kinds 7 and 8).
+**Reproducing JSON.** Supply the original trusted manifest or source. For a single check, supply any original `--readouts` and `--entity-refs` paths and put all original nondefault check options after `--check-options`. Verification recomputes the report, including ordinary certificate checks, and compares every JSON value. Whitespace and object key order are immaterial. It rejects mismatched tool/build identity or changed inputs, including a source comment. Keep the exact producing package for byte-reproducible JSON across upgrades. The v1.2 CLI records tool version `1.2.0` and report format `1`. Use the producing build for full-report verification. The verifier checks count and capacity bounds (cases 7 and 8), composite proofs (case 9) and induction theorems (envelopes 15 and 16). Locally imported modules are hashed under `provenance.sha256.imports`. A study stores the same relative paths and hashes under `inputs.model.imports` for each task.
 
 **Checking submitted binary proofs.** Supply the trusted model and exact question bytes, not only a model digest. Extract the hexadecimal `modelCbor`, `queryCbor` and `resultCbor` fields to three binary files. For example:
 
@@ -27,6 +27,8 @@ for filename, hex_text in (("gate.cbor", report["modelCbor"]),
 PY
 molish verify result.cbor --model gate.cbor --query question.cbor
 ```
+
+For an induction theorem, extract the query and result from `report["theorems"][name]`. For composite proofs, extract the ordinary state query and result. The binary verifier checks each proof step against the supplied model without trusting the author names in a JSON report.
 
 This mode checks submitted bound state/temporal certificates, their distinct initial cases, coverage and aggregate verdict without searching for a witness. For a `mustReach` query it verifies **one** supplied AF case certificate. Its printed verdict applies to that initial state. Use the study/check report for all initial cases, story reduction, sidecars and presentation fields. Neither mode authenticates the publisher. Exchange the authoritative inputs or their hashes through a trusted channel.
 

@@ -1,6 +1,13 @@
 # Molish 作者语言
 
-用名称声明实体、位点、局部规则和可达性查询。Molish v1.1 编译器将 MolIR 直接写入模型包。肯定结果可重放每一步事件和增量。对否定结果，`verify_key_conflict` 检查查询条件是否在同一关系键上冲突，`verify_unwritten` 检查目标条件是否缺少允许的写入，`verify_chain` 沿规则前提核查下游目标为何不可达，`verify_conservation` 核查规则是否保持计数等式，`verify_closure` 核查包含初态、排除目标且对后继封闭的状态集合。
+用名称声明实体、位点、局部规则和可达性查询。Molish v1.2 编译器将 MolIR 直接写入模型包。肯定结果可重放每一步事件和增量。对否定结果，`verify_key_conflict` 检查查询条件是否在同一关系键上冲突，`verify_unwritten` 检查目标条件是否缺少允许的写入，`verify_chain` 沿规则前提核查下游目标为何不可达，`verify_conservation` 核查规则是否保持计数等式，`verify_closure` 核查包含初态、排除目标且对后继封闭的状态集合。
+
+## v1.2 新功能
+
+- [复用已核查的结论](proofs.md)介绍四区室守恒、引理和组合证书。
+- [符号归纳](induction.md)展示如何证明不同初始分子数下的守恒与单调性。
+- [谓词、模块和性质声明](constructs.md)介绍多行书写、直接不变量、可达与必达。
+- [依赖和证据](dependencies.md)区分一条见证所用的规则、干预验证的必要条件和文献依据。
 
 ## 编译与运行
 

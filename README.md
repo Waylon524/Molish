@@ -14,6 +14,10 @@
 
 ## 中文
 
+**当前源码为 v1.2.0。** 在仓库根目录运行 `bin/molish check examples/author/transfer-proofs.mol --dependencies split33`，可查看从守恒律到区室容量上限的组合证明，并重放相邻可达目标的 62 步见证。[新语法与示例](docs/releases/v1.2.md) · [证明复用](author/proofs.md) · [符号归纳](author/induction.md) · [谓词与路径性质](author/constructs.md) · [证据追踪](author/dependencies.md)
+
+以下下载链接与基准表保留已发布的 v1.1 版本。要运行新示例，请使用当前源码或从当前提交构建的 v1.2.0 包。
+
 [快速开始](#快速开始) · [基准成绩](#基准成绩) · [核心特性](#核心特性) · [仓库结构](#仓库结构) · [验证与贡献](#验证与贡献)
 
 ### 快速开始
@@ -151,6 +155,8 @@ python3 engine/export_enzyme.py | cmp - engine/enzyme-trace.json
 ---
 
 ## English
+
+**This source tree contains v1.2.0.** Run `bin/molish check examples/author/transfer-proofs.mol --dependencies split33` for a checked chain of linear bounds and a 62-step witness for the adjacent feasible target. See [new language features and examples](docs/releases/v1.2.md). The published downloads and benchmarks below refer to v1.1.
 
 [Quick start](#quick-start) · [Benchmark results](#benchmark-results) · [Core features](#core-features) · [Repository layout](#repository-layout) · [Verification and contributions](#verification-and-contributions)
 
