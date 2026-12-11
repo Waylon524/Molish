@@ -131,7 +131,6 @@ def _verify_state_result(package, query, result):
             states += len(proof[0]) + 1 if kind == 0 else len(proof) if kind == 1 else 1
         if states > limits[1]:
             raise ValueError("result exceeds state budget")
-        readers[kind](package, query, result, case_id)
         if share_checks:
             if kind == 0:
                 checks += len(proof[0]) + 1  # Replay the listed events and the final target.
@@ -151,6 +150,7 @@ def _verify_state_result(package, query, result):
                 checks += 1
             if checks > limits[2]:
                 raise ValueError("proof exceeds shared check budget")
+        readers[kind](package, query, result, case_id)
         outcomes.add(int(kind != 0))
     complete = checked == initials
     expected = quantifier if quantifier in outcomes else (1 - quantifier if complete else 2)

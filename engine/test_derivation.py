@@ -108,6 +108,28 @@ query each split = NB >= 17 & ND >= 15
         with self.assertRaisesRegex(ValueError, "BUDGET"):
             verify_certificate(compiled[1], limited, pack(2, body))
 
+    def test_shared_budget_checked_before_expanding_a_mixed_closure(self):
+        text = BASE + """
+initial case NA = 31
+initial case NA = 32
+theorem total = NA + NB + NC + ND == initial(NA + NB + NC + ND) by induction
+query split = NB >= 17 & ND >= 15
+"""
+        compiled = compile_text(text)
+        row = check_queries(*compiled, all_initials=True)["queries"]["split"]
+        query, result = artifacts(row)
+        body = parse(result, 2)
+        body[5].reverse()
+        first = body[5][0]
+        first[1:] = [1, [first[0]]]
+        question = parse(query, 1)
+        question[4][2] = 1
+        limited = pack(1, question)
+        body[1] = dg(limited)
+        with patch("finite.Engine.edges", side_effect=AssertionError("expanded over budget")):
+            with self.assertRaisesRegex(ValueError, "shared check budget"):
+                verify_certificate(compiled[1], limited, pack(2, body))
+
     def test_unproved_properties_are_never_assumptions(self):
         leak = BASE + "rule leak when NA == 32 -> increase NB by 1\n" + CONSERVATION + """
 query more = NA + NB + NC + ND > 32
