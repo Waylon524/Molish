@@ -88,7 +88,7 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
                   analysis_budget=DEFAULT_ANALYSIS_BUDGET, block_max_size=None, compare_when=None,
                   readouts=None, withdrawals=(), thresholds=(), align_cycles=(), cycle_bindings=(),
                   cycle_anchor=None, cycle_length=None, minimal_supports=(), stories=(), observables=(),
-                  entity_refs=None, eventual=(), static_relations=()):
+                  entity_refs=None, eventual=(), static_relations=(), dependencies=(), assumptions=(), evidence=()):
     if not 1 <= max_checks < 2**32:
         raise ValueError("max-checks must be a positive 32-bit integer")
     if not (model.queries or model.invariants or model.theorems or static_relations):
@@ -102,6 +102,17 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
     readout_document = None
     if readouts is not None:
         model, package, engine, readout_document = with_readouts(model, package, engine, readouts)
+    available = model.queries.keys() | model.invariants.keys() | model.theorems.keys()
+    views = {}
+    for view, name in model.directives:
+        if name in available:  # optional analyses also run on reduced submodels
+            views.setdefault(name, []).append(view)
+    for view, targets in (("dependencies", dependencies), ("assumptions", assumptions), ("evidence", evidence)):
+        for name in targets:
+            if name not in available:
+                raise ValueError(f"unknown dependency target {name}")
+            if view not in views.setdefault(name, []):
+                views[name].append(view)
     # A source-level AF declaration is never an existential query in the report.
     # Keep its underlying state predicate available only to the AF checker.
     property_model = model
@@ -129,7 +140,9 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
             raise ValueError("--observable requires a trace target, a pattern query and its projection variables")
         trace_targets.add(request[0])
     comparisons, withdrawals = tuple(comparisons), tuple(withdrawals)
-    witness_targets = set()
+    witness_targets = set(views).intersection(model.queries.keys() | model.invariants.keys())
+    for name in views:
+        witness_targets.update(model.invariant_parts.get(name, ()))
     if withdrawals:
         from author_withdrawal import is_evidence_join
     for request in withdrawals:
@@ -595,6 +608,11 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
                 raise ValueError("--minimal-blocks requires a query and at least one candidate rule")
             report["minimalBlocks"].append(analyze_blocks(model, request[0], request[1:], solve_subset,
                                                          max_size=block_max_size, budget=analysis_budget))
+    if views:
+        from author_dependencies import dependency_report
+        report["dependencies"] = {name: dependency_report(property_model, package, engine, report, name)
+                                  for name in views}
+        report["dependencyViews"] = views
     return report
 
 
@@ -726,6 +744,10 @@ def check_exit_code(report, *, all_initials=False, compare_when=None):
 
 
 def add_check_options(check):
+    for view, detail in (("dependencies", "checked premises"), ("assumptions", "model assumptions"),
+                         ("evidence", "scoped scientific evidence")):
+        check.add_argument("--" + view, action="append", metavar="TARGET", default=[],
+                           help=f"show {detail} per initial case (repeatable)")
     check.add_argument("--minimal-supports", metavar="NAME", nargs="+", action="append", default=[],
                        help="find minimal sufficient candidate rule sets: QUERY RULE [RULE ...]")
     check.add_argument("--story", dest="stories", metavar=("QUERY", "STEP"), nargs=2, action="append", default=[],
@@ -993,6 +1015,11 @@ def main():
                 from author_eventual import must_reach_lines
                 for analysis in report["mustReach"]:
                     for line in must_reach_lines(analysis):
+                        print(line)
+            if "dependencies" in report:
+                from author_dependencies import dependency_lines
+                for name, item in report["dependencies"].items():
+                    for line in dependency_lines(name, item, report["dependencyViews"][name]):
                         print(line)
             if "entityRefs" in report:
                 print(f"entity references: {args.entity_refs}")
