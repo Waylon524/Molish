@@ -866,7 +866,7 @@ def main():
     add_verify_command(commands)
     from proof_session import add_assist_command, run_assist
     add_assist_command(commands)
-    compile_cmd = commands.add_parser("compile", help="write a Molish v1.0 model containing MolIR")
+    compile_cmd = commands.add_parser("compile", help="write a compiled MolIR model or open model family")
     compile_cmd.add_argument("source", type=Path)
     compile_cmd.add_argument("-o", "--output", type=Path, required=True)
     compile_cmd.add_argument("--readouts", type=Path, metavar="FILE",

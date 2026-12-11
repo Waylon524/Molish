@@ -1,4 +1,4 @@
-"""Compile named, finite mechanism models to the Molish v1.0 format."""
+"""Compile named, finite mechanism models to MolIR or an open model family."""
 
 import re
 from itertools import groupby

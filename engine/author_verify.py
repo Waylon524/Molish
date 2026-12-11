@@ -19,8 +19,11 @@ from molish_version import BUILD_ID, VERSION
 from unwritten import writer_restrictions
 
 
+REPORT_FORMAT = 2
+
+
 def provenance():
-    return {"reportFormat": 1, "toolVersion": VERSION, "buildId": BUILD_ID}
+    return {"reportFormat": REPORT_FORMAT, "toolVersion": VERSION, "buildId": BUILD_ID}
 
 
 def check_files(source, options):
@@ -65,7 +68,7 @@ def match_report(original, computed):
     if not isinstance(original, dict):
         raise ValueError("expected a JSON report object")
     identity = original.get("provenance")
-    if not isinstance(identity, dict) or identity.get("reportFormat") != 1:
+    if not isinstance(identity, dict) or identity.get("reportFormat") != REPORT_FORMAT:
         raise ValueError("missing or unsupported report provenance")
     elif identity != computed["provenance"]:
         raise ValueError("report tool version, build or input SHA-256 mismatch")
