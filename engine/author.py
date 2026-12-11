@@ -5,7 +5,7 @@ from itertools import groupby
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from author_syntax import instantiate, read_declarations
+from author_syntax import instantiate, read_declarations, violation_targets
 from author_symbols import symbol_source
 from author_evidence import KINDS, STANCES, lower_evidence, source_record
 from author_counts import COMPARISONS, Counter, comparison, event_count_cap, linear, natural
@@ -152,6 +152,11 @@ class AuthorModel:
     rule_parameters: dict = field(default_factory=dict)
     queries: dict = field(default_factory=dict)
     invariants: dict = field(default_factory=dict)  # name -> forbidden state target
+    theorems: dict = field(default_factory=dict)
+    lemma_premises: dict = field(default_factory=dict)
+    invariant_parts: dict = field(default_factory=dict)
+    inevitable: list = field(default_factory=list)
+    directives: list = field(default_factory=list)
     target_parameters: dict = field(default_factory=dict)  # query/invariant -> ordered variable names
     expectations: dict = field(default_factory=dict)  # query -> expected reachability
     scoped_expectations: list = field(default_factory=list)  # (query, expectation, source, ground guards)
@@ -165,7 +170,8 @@ class AuthorModel:
     def unused(self, name):
         require(name not in {"actor", "site", "track"} and not any(name in table for table in
                 (self.entities, self.groups, self.slots, self.fields, self.relations,
-                 self.templates, self.predicates, self.rules, self.queries, self.invariants, self.sources, self.counters)),
+                 self.templates, self.predicates, self.rules, self.queries, self.invariants, self.theorems,
+                 self.sources, self.counters)),
                 f"duplicate or reserved name {name}")
 
     def allocate_relations(self, count):
@@ -601,38 +607,80 @@ class AuthorModel:
             self.predicates[name] = (params, unique(guards))
         elif match := re.fullmatch(rf"(template|rule) ({NAME})(?:\(([^()]*)\))? (.+)", line):
             self.rule(match[2], parameters(match[3]), match[4], match[1] == "template")
-        elif match := re.fullmatch(rf"query (?:(any|each) )?({NAME})(?:\(([^()]*)\))?\s*=\s*(.+)", line):
-            quantifier, name, params, body = match.groups()
+        elif match := re.fullmatch(rf"theorem ({NAME})\s*=\s*(.+)", line):
+            from induction import parse_theorem
+            name, body = match.groups()
+            self.unused(name)
+            self.theorems[name] = parse_theorem(self, name, body)
+        elif match := re.fullmatch(rf"lemma ({NAME})\s*=\s*(.+?)\s+by linear using (.+)", line):
+            name, body, raw = match.groups()
+            self.unused(name)
+            premises = names(raw)
+            require(len(set(premises)) == len(premises), "duplicate lemma premise")
+            for premise in premises:
+                require(premise in self.theorems or premise in self.invariants, f"unknown or forward premise {premise}")
+                if premise in self.invariants:
+                    binders, tests = self.invariants[premise]
+                    require(premise not in self.invariant_parts and not binders and len(tests) == 1
+                            and tests[0][0] == 7 and tests[0][1] != 0,
+                            f"expected a single linear premise, got {premise}")
+            self.property(name, None, body)
+            guards = self.invariants[name][1]
+            require(name not in self.invariant_parts and len(guards) == 1 and guards[0][0] == 7 and guards[0][1] != 0,
+                    "lemma requires a single linear equality or inequality")
+            self.lemma_premises[name] = tuple(premises)
+        elif line.startswith("lemma "):
+            raise ValueError("expected lemma NAME = comparison by linear using PREMISE[, PREMISE]")
+        elif match := re.fullmatch(rf"#(dependencies|assumptions|evidence)\s+({NAME})", line):
+            kind, name = match.groups()
+            require(name in self.queries or name in self.invariants or name in self.theorems,
+                    f"unknown dependency target {name}")
+            if (kind, name) not in self.directives:
+                self.directives.append((kind, name))
+        elif match := re.fullmatch(rf"(query(?: (?:any|each))?|each possible|possible|inevitable) "
+                                   rf"({NAME})(?:\(([^()]*)\))?\s*=\s*(.+)", line):
+            mode, name, params, body = match.groups()
+            quantifier = {"query any": "any", "query each": "each", "possible": "any",
+                          "each possible": "each"}.get(mode)
             self.unused(name)
             goal, sep, interventions = body.partition(" without ")
             goal = goal.strip()
+            disabled = []
             if re.fullmatch(NAME, goal):
                 require(goal in self.queries, f"unknown query target {goal}")
                 target, previous_bans = self.queries[goal]
-                require(sep and not previous_bans, "reference a baseline query target followed by without")
+                if mode.startswith("query"):
+                    require(sep and not previous_bans, "reference a baseline query target followed by without")
+                else:
+                    disabled = previous_bans.copy()
                 require(params is None, "a referenced query inherits its target parameters")
                 inherited = self.query_quantifiers[goal]
-                require(quantifier is None or int(quantifier == "each") == inherited,
-                        "a referenced query inherits its initial quantifier")
-                self.query_quantifiers[name] = inherited
+                if mode.startswith("query"):
+                    require(quantifier is None or int(quantifier == "each") == inherited,
+                            "a referenced query inherits its initial quantifier")
+                self.query_quantifiers[name] = inherited if quantifier is None else int(quantifier == "each")
                 self.target_parameters[name] = self.target_parameters[goal]
                 conditions = self.query_conditions[goal]
             else:
                 self.query_quantifiers[name] = int(quantifier == "each")
                 target, conditions = self.target(name, params, goal)
-            disabled = []
+            if mode == "inevitable":
+                from temporal_bindings import HISTORY_OPS
+                require(not any(g[0] in HISTORY_OPS for g in target[1]), "inevitable requires a current-state goal")
+                self.inevitable.append(name)
             for item in re.split(r",(?![^()]*\))", interventions) if sep else ():
                 label, _ = self.intervention(item)
                 disabled.append(label)
             self.queries[name] = (target, sorted(set(disabled)))
             self.query_conditions[name] = conditions
-        elif match := re.fullmatch(rf"invariant ({NAME})(?:\(([^()]*)\))?\s*=\s*not\s*\((.+)\)", line):
-            name, params, goal = match.groups()
+        elif match := re.fullmatch(rf"(invariant|always|never) ({NAME})(?:\(([^()]*)\))?\s*=\s*(.+)", line):
+            mode, name, params, goal = match.groups()
             self.unused(name)
-            self.invariants[name], self.query_conditions[name] = self.target(name, params, goal)
+            self.property(name, params, goal, forbid=mode == "never")
         elif match := re.fullmatch(rf"expect (reachable|unreachable) ({NAME})(?: when initial (.+))?", line):
             verdict, query, scope = match.groups()
             require(query in self.queries, f"unknown query {query}")
+            require(query not in self.inevitable, "expect reachable/unreachable requires a possible query, not inevitable")
             if scope is None:
                 require(query not in self.expectations, f"duplicate expectation for {query}")
                 self.expectations[query] = verdict
@@ -669,6 +717,23 @@ class AuthorModel:
             raise ValueError("select the view in the scene or with 'check --contacts QUERY'")
         else:
             raise ValueError("unrecognized declaration")
+
+    def property(self, name, params, goal, *, forbid=False):
+        negative = re.fullmatch(r"not\s*\((.+)\)", goal)
+        if forbid or negative:
+            self.invariants[name], self.query_conditions[name] = self.target(name, params, goal if forbid else negative[1])
+            return
+        target, conditions = self.target(name, params, goal)
+        parts = []
+        variables = self.target_parameters[name]
+        for binders, names, guard, text in violation_targets(self, target, variables, conditions):
+            part = name if not parts else f"{name}.{len(parts) + 1}"
+            parts.append(part)
+            self.target_parameters[part] = names
+            self.invariants[part] = [binders, [guard]]
+            self.query_conditions[part] = [(guard, text)]
+        if len(parts) > 1:
+            self.invariant_parts[name] = parts
 
     def claim_scope(self, raw):
         values = {}

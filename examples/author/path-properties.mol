@@ -1,0 +1,19 @@
+model ChannelProperties
+entities Channel = C
+entities Ion = I
+state Gate of C = closed, open
+dynamic passed(Ion, Channel)
+counter Delivered of C unit ion max 2
+rule open_gate when is(Gate, closed) -> set(Gate, open)
+rule transit(i: Ion)
+    when is(Gate, open) & Delivered == 0
+    -> add passed(i, C) & increase Delivered by 1
+rule close when is(Gate, open) -> set(Gate, closed)
+
+possible transported = passed(I, C)
+each possible from_each = transported
+inevitable if_no_closing = transported without close
+always at_most_once = Delivered <= 1
+never premature = passed(I, C) & Delivered == 0
+expect reachable transported
+expect reachable from_each

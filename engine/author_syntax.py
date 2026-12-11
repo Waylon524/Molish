@@ -13,7 +13,11 @@ def declarations(source):
     pending = None
     for number, raw in enumerate(source.splitlines(), 1):
         text = raw.expandtabs()
-        line = text.strip() if text.lstrip().startswith("source ") else text.partition("#")[0].strip()
+        stripped = text.strip()
+        if re.match(r"#(?:dependencies|assumptions|evidence)(?:\s|$)", stripped):
+            line = "#" + stripped[1:].partition("#")[0].strip()
+        else:
+            line = stripped if stripped.startswith("source ") else text.partition("#")[0].strip()
         if not line:
             continue
         depth = len(text) - len(text.lstrip())
@@ -100,3 +104,59 @@ def instantiate(model, name, args, env):
         else:
             raise ValueError(f"unsupported condition in predicate {name}")
     return result
+
+
+def violation_targets(model, target, variables, conditions):
+    """Lower each conjunct's negation to an ordinary existential reachability query."""
+    from author import ALL_ACTORS, ALL_SITES, CONTACT, C, V
+    from author_counts import COMPARISONS
+    from member_count import OP as COUNT_MEMBERS
+
+    inverse = (1, 0, 5, 4, 3, 2)
+    for atom in target[1]:
+        source = next(text for guard, text in conditions if guard == atom)
+        text = f"not ({source})"
+        binders, names = list(target[0]), list(variables)
+        op = atom[0]
+        if op in (7, COUNT_MEMBERS):
+            test = atom.copy()
+            index = 1 if op == 7 else 3
+            test[index] = inverse[test[index]]
+            if re.search(r"==|!=|<=|>=|<|>", source):
+                text = re.sub(r"==|!=|<=|>=|<|>", COMPARISONS[test[index]], source, count=1)
+            yield binders, names, test, text
+        elif op in (2, 3):
+            yield binders, names, [5 - op, *atom[1:]], text
+        elif op == 0:
+            _, slot, value = atom
+            field, owner, values = next((key, who, values) for key, (i, who, values) in model.slots.items()
+                                        if i == slot)
+            if len(values) == 1:
+                # A one-valued slot can never differ. Use a well-typed false condition.
+                term = C(model.entities[owner][0])
+                yield binders, names, [9, term, term], text
+            for other, label in enumerate(values):
+                if other != value:
+                    yield binders, names, [0, slot, other], f"is({field}, {label})"
+        elif op == 8:
+            _, relation, key_index, terms = atom
+            if relation == CONTACT:
+                groups = [ALL_ACTORS, ALL_SITES]
+                key = [key_index]
+            else:
+                rel, types = next((n, groups) for n, (rid, groups) in model.relations.items() if rid == relation)
+                groups = [model.groups[t][0] for t in types]
+                key = model.dynamic_keys[rel][key_index]
+            fixed = dict(zip(key, terms))
+            args = []
+            for i, sort in enumerate(groups):
+                if i in fixed:
+                    args.append(fixed[i])
+                else:
+                    args.append(V(len(binders)))
+                    binders.append(sort)
+                    names.append(f"witness.{i + 1}")
+            yield binders, names, [2, relation, args], text
+        else:
+            raise ValueError(f"cannot complement {source!r} as a state condition; "
+                             "use never NAME = forbidden_conditions to specify a violation")
