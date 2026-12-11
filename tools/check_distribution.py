@@ -22,8 +22,8 @@ def run(directory, *args, expected=0):
 def main():
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
-        if "1.1.0" not in run(directory, "--version").split():
-            raise ValueError("expected tool version 1.1.0")
+        if "1.2.0" not in run(directory, "--version").split():
+            raise ValueError("expected tool version 1.2.0")
         model = directory / "model.cbor"
         run(directory, "compile", EXAMPLES / "kinesin-32.mol", "-o", model)
         run(directory, "symbols", model)
@@ -34,6 +34,15 @@ def main():
         result = json.loads(report.read_bytes())
         print(f"Verified {len(result['tasks'])} study tasks and "
               f"{sum(len(task['assertions']) for task in result['tasks'])} assertions")
+
+        for example, options in (("transfer-proofs", ("--dependencies", "split33")),
+                                 ("inductive-processing", ("--assumptions", "progress")),
+                                 ("path-properties", ("--dependencies", "if_no_closing")),
+                                 ("predicates", ()), ("assembly-context", ("--evidence", "transfer"))):
+            source = EXAMPLES / (example + ".mol")
+            run(directory, "check", source, *options, "-o", report)
+            run(directory, "verify", report, "--source", source, "--check-options", *options)
+        print("Verified proof reuse, induction, path properties, imports and evidence reports")
 
         # Test a consumer of a bare query. The deployment gate declares which verdict it needs.
         manifest = directory / "gate.study.json"

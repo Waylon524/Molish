@@ -1,14 +1,19 @@
 LICENSE
+author/constructs.md
+author/dependencies.md
+author/induction.md
 author/lib/occupancy.mol
+author/proofs.md
 author/verification.md
 bin/molish
-docs/releases/v1.1.md -> README.md
+docs/releases/v1.2.md -> README.md
 engine/Molish-v1.0-spec.md
 engine/author.py
 engine/author_closure.py
 engine/author_compare.py
 engine/author_counts.py
 engine/author_cycle.py
+engine/author_dependencies.py
 engine/author_entity_refs.py
 engine/author_eventual.py
 engine/author_evidence.py
@@ -23,6 +28,7 @@ engine/author_readouts.py
 engine/author_story.py
 engine/author_study.py
 engine/author_symbols.py
+engine/author_syntax.py
 engine/author_temporal.py
 engine/author_threshold.py
 engine/author_verify.py
@@ -31,12 +37,14 @@ engine/author_withdrawal_trace.py
 engine/bipartite.py
 engine/capacity_bound.py
 engine/conservation.py
+engine/contact_projection.py
 engine/count_bound.py
 engine/count_witness.py
-engine/contact_projection.py
 engine/event_preconditions.py
 engine/finite.py
+engine/induction.py
 engine/key_conflict.py
+engine/linear_proof.py
 engine/local_rules.py
 engine/member_count.py
 engine/member_symmetry.py
@@ -44,14 +52,22 @@ engine/molir.py
 engine/molish.py
 engine/molish_version.py
 engine/proof_chain.py
+engine/proof_context.py
 engine/solver.py
 engine/temporal_bindings.py
 engine/temporal_local.py
+engine/transfer_witness.py
 engine/unwritten.py
+examples/author/assembly-context.mol
 examples/author/channel-gating.mol
+examples/author/compartment-transfer.mol
 examples/author/competitive-inhibition.mol
+examples/author/inductive-processing.mol
 examples/author/kinesin-32.mol
 examples/author/mechanism-checks.study.json
+examples/author/molecular/binding.mol
+examples/author/path-properties.mol
+examples/author/predicates.mol
 examples/author/receptor-ligand.mol
 examples/author/rotary-literature/angle-analysis.mol
 examples/author/rotary-literature/calibration.mol
@@ -59,5 +75,6 @@ examples/author/rotary-literature/calibration.readouts.json
 examples/author/subunit-human.refs.json
 examples/author/subunit-readout.mol
 examples/author/sumo-handoff.mol
+examples/author/transfer-proofs.mol
 tools/benchmark.py
 tools/check_distribution.py
