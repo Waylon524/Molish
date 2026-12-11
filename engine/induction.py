@@ -166,11 +166,12 @@ def verify_induction(package, query, result):
     return "YES"
 
 
-def prove_theorem(package, engine, record):
+def prove_theorem(package, engine, record, *, max_checks=None):
     from molir import dg, pack
 
-    rows = list(_rows(engine, record))
-    proven = all(None not in row for row in rows)
+    limited = max_checks is not None and 1 + len(engine.rules) > max_checks
+    rows = [] if limited else list(_rows(engine, record))
+    proven = not limited and all(None not in row for row in rows)
     query = pack(INDUCTION_QUERY, [dg(package), record])
     result = pack(INDUCTION_RESULT, [dg(package), dg(query), 0 if proven else 2, rows if proven else []])
     verdict = verify_induction(package, query, result)
@@ -179,4 +180,5 @@ def prove_theorem(package, engine, record):
     return {"status": "PASS" if proven else "UNKNOWN", "verdict": verdict,
             "scope": "all-initial-count-vectors-and-bounds", "comparison": COMPARISONS[record[1]],
             "expression": record[2], "ruleChecks": checks,
+            **({"stop": "check limit"} if limited else {}),
             "queryCbor": query.hex(), "resultCbor": result.hex()}

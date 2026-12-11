@@ -69,3 +69,6 @@ inevitable unconditional = transported
         failed = check_queries(*compile_text(base + "\ntheorem growth = Dimer >= initial(Dimer) by induction"))
         self.assertEqual(failed["theorems"]["growth"]["status"], "UNKNOWN")
         self.assertEqual(check_exit_code(failed), 3)
+        limited = check_queries(*compile_text(base + "\ntheorem total = Mono + 2 * Dimer == initial(Mono + 2 * Dimer) by induction"),
+                                max_checks=1)
+        self.assertEqual(limited["theorems"]["total"]["stop"], "check limit")

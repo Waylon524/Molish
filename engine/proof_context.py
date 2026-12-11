@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 
+from author_counts import COMPARISONS
 from finite import cbor, make_state
 from linear_proof import (CLOSED, CONSERVE, DERIVE, FACT, GOAL, INDUCT, MAX_NODES,
                           comparison, cost, find_combinations, negate, references)
@@ -61,15 +62,23 @@ class ProofContext:
                 continue
             self._add(start, name, guard, node)
 
-    def explain(self, model, start, proof, steps, target, conditions):
+    def explain(self, model, start, proof, steps, target, conditions, linear_text):
         ids = self.identities[start, cbor(proof)]
         names = [self.names[start][i] for i in ids.values()]
         indices = sorted({i for row in proof[1] for tag, i, _, _ in row if tag == GOAL})
         texts = [next(text for guard, text in conditions if guard == target[1][i]) for i in indices]
+        involved = set()
         for step, name in zip(steps, names):
             step["name"] = name
+            _, op, left, right = step["conclusion"]
+            step["statement"] = f"{linear_text(left)} {COMPARISONS[op]} {linear_text(right)}"
+            if step["kind"] == "closure":
+                involved.update(self.engine.count)
+            elif step["kind"] in ("induction", "conservation"):
+                involved.update(c for expr in (left, right) for c, _ in expr[2])
         return {"premises": names, "steps": steps, "targetConditions": texts,
-                "initialCounters": {n: start[2][self.engine.counter_id[c.id]] for n, c in model.counters.items()},
+                "initialCounters": {n: start[2][self.engine.counter_id[c.id]] for n, c in model.counters.items()
+                                    if c.id in involved},
                 "rules": list(model.rules)}
 
     def strategy(self, guards, allowed):

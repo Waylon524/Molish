@@ -276,7 +276,7 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
     if model.theorems:
         from induction import prove_theorem
         for name, record in model.theorems.items():
-            theorems[name] = prove_theorem(package, engine, record)
+            theorems[name] = prove_theorem(package, engine, record, max_checks=max_checks)
             context.theorem(name, record, theorems[name])
 
     def solve(name, target, disabled, view_conditions=(), *, check_limit=max_checks, required_initials=0):
@@ -360,7 +360,7 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
             else:
                 if kind == 9:
                     steps = verify_derivation(package, query, result, case_id)
-                    row["derivation"] = context.explain(model, start, proof, steps, target, conditions)
+                    row["derivation"] = context.explain(model, start, proof, steps, target, conditions, explainer().linear_text)
                 elif kind == 8:
                     checked = verify_capacity_bound(package, query, result, case_id)
                     guard = target[1][checked[0]]
@@ -671,7 +671,7 @@ def negative_detail(outcome):
     if "derivation" in outcome:
         info = outcome["derivation"]
         reasons = ", ".join(info["premises"])
-        bounds = " and ".join(f"{b['minimum']} > {b['upperBound']}" for b in info["steps"][-1]["branches"])
+        bounds = ", ".join(s["statement"] for s in info["steps"][:-1])
         return f"linear contradiction using {reasons}: {bounds}"
     if "capacityBound" in outcome:
         return capacity_bound_text(outcome["capacityBound"])
@@ -912,7 +912,7 @@ def main():
             for name, item in report.get("theorems", {}).items():
                 pending = [model.compiled_rules[r["ruleId"]][0] for r in item["ruleChecks"] if r["status"] != "PASS"]
                 detail = "unproved rules: " + ", ".join(pending) if pending else "all initial counts and bounds"
-                print(f"theorem {name}: {item['status']} ({detail})")
+                print(f"theorem {name}: {item['status']} ({item.get('stop', detail)})")
             for name, row in report["invariants"].items():
                 bad = report["invariants"][row.get("decisivePart", name)]["violation"]
                 if row["status"] == "PASS":

@@ -306,6 +306,9 @@ def _proof_lines(proof):
                        ("targetConditions", "target")):
         if proof.get(key):
             yield f"{label}: " + ", ".join(proof[key])
+    if proof["kind"] == "derivation":
+        for step in proof["steps"][:-1]:
+            yield f"{step['name']} ({step['kind']}): {step['statement']}"
     if "equality" in proof:
         yield "equality: " + proof["equality"]
     if proof["kind"] == "unreachableChain":

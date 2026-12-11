@@ -94,10 +94,12 @@ def cost(engine, proof):
     nodes, final = proof
     require(isinstance(nodes, list) and 0 < len(nodes) <= MAX_NODES, "NODES")
     checks, states = 0, 1
+
     def term_count(rows):
         require(isinstance(rows, list) and 1 <= len(rows) <= 2 and
                 all(isinstance(t, list) and 0 < len(t) <= MAX_TERMS for t in rows), "TERMS")
         return sum(map(len, rows))
+
     for node in nodes:
         require(isinstance(node, list) and 2 <= len(node) <= 3 and node[0] in range(4), "NODE")
         require(len(node) == (2 if node[0] == CONSERVE else 3), "NODE")
@@ -174,10 +176,8 @@ def _find(engine, facts, goals, attempts):
         active = {k for coeff, _, w in group if next(iter(w))[0] == GOAL for k in coeff}
         todo = sorted({k for coeff, _, _ in group for k in coeff}, key=lambda k: (k not in active, k))
         for key in todo:
-            pos, neg, rest = [], [], []
-            for row in group:
-                value = row[0].get(key, 0)
-                (pos if value > 0 else neg if value < 0 else rest).append(row)
+            pos = [row for row in group if row[0].get(key, 0) > 0]
+            neg = [row for row in group if row[0].get(key, 0) < 0]
             if not pos or not neg:
                 continue
             # Retain old bounds as well: eliminating a variable against both
