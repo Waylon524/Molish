@@ -1,4 +1,4 @@
-"""Exercise the public v1 CLI from an extracted distribution and an empty working directory."""
+"""Exercise the public v2 CLI from an extracted distribution and an empty working directory."""
 
 import json
 from pathlib import Path
@@ -22,8 +22,8 @@ def run(directory, *args, expected=0):
 def main():
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
-        if "1.2.0" not in run(directory, "--version").split():
-            raise ValueError("expected tool version 1.2.0")
+        if "2.0.0" not in run(directory, "--version").split():
+            raise ValueError("expected tool version 2.0.0")
         model = directory / "model.cbor"
         run(directory, "compile", EXAMPLES / "kinesin-32.mol", "-o", model)
         run(directory, "symbols", model)
@@ -35,14 +35,25 @@ def main():
         print(f"Verified {len(result['tasks'])} study tasks and "
               f"{sum(len(task['assertions']) for task in result['tasks'])} assertions")
 
-        for example, options in (("transfer-proofs", ("--dependencies", "split33")),
-                                 ("inductive-processing", ("--assumptions", "progress")),
-                                 ("path-properties", ("--dependencies", "if_no_closing")),
-                                 ("predicates", ()), ("assembly-context", ("--evidence", "transfer"))):
+        # Reproduce complete reports, then verify the embedded certificates on their own.
+        query = directory / "query.cbor"
+        certificate = directory / "certificate.cbor"
+        for example, group, name, expected in (
+                ("modular-cycle", "refinements", "transfer", "YES"),
+                ("open-recognition", "queries", "sensitive", "CONTINGENT"),
+                ("modular-dimers", "queries", "odd", "NO")):
             source = EXAMPLES / (example + ".mol")
-            run(directory, "check", source, *options, "-o", report)
-            run(directory, "verify", report, "--source", source, "--check-options", *options)
-        print("Verified proof reuse, induction, path properties, imports and evidence reports")
+            run(directory, "check", source, "-o", report)
+            run(directory, "verify", report, "--source", source)
+            result = json.loads(report.read_bytes())
+            row = result[group][name]
+            if row["verdict"] != expected:
+                raise ValueError(f"{example}: expected {name} to be {expected}")
+            model.write_bytes(bytes.fromhex(result["modelCbor"]))
+            query.write_bytes(bytes.fromhex(row["queryCbor"]))
+            certificate.write_bytes(bytes.fromhex(row["resultCbor"]))
+            run(directory, "verify", certificate, "--model", model, "--query", query)
+        print("Verified cross-scale safety, open relations and modular arithmetic offline")
 
         # Test a consumer of a bare query. The deployment gate declares which verdict it needs.
         manifest = directory / "gate.study.json"
