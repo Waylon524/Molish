@@ -81,7 +81,7 @@ dynamic holds(Part, Container)
             "query q = count(p: Container where holds(p, C)) == 1",
             "query q = count(p: Part where holds(p, C)) >= -1",
             "query q = count(p: Part where holds(p, C)) >= 4294967296",
-            "rule q when count(p: Part where holds(p, C)) == 0 -> add holds(A, C)",
+            "rule q when count(p: Part where holds(A, C)) == 0 -> add holds(A, C)",
         ]:
             with self.subTest(line=line), self.assertRaises(ValueError):
                 compile_text(source + line)

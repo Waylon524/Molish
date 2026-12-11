@@ -2,7 +2,7 @@ from collections import deque
 from functools import cached_property
 from itertools import product
 from math import prod
-from member_count import COMPARE, OP as COUNT_MEMBERS, member_total
+from member_count import COMPARE, OP as COUNT_MEMBERS, member_total, validate_member_count
 
 def closure_checks_per_state(engine, target):
     """A complete expansion tests every rule binding and every target binding."""
@@ -142,8 +142,11 @@ class Engine:
     def add_rule(self, rule_id, binders, guards, effects, evidence):
         if rule_id in self.rules:
             raise ValueError("duplicate rule")
-        if any(condition[0] not in range(10) for condition in guards):
-            raise ValueError("unsupported rule guard")
+        for condition in guards:
+            if condition[0] == COUNT_MEMBERS:
+                validate_member_count(self, binders, condition)
+            elif condition[0] not in range(10):
+                raise ValueError("unsupported rule guard")
         if any(effect[0] not in range(4) for effect in effects):
             raise ValueError("unsupported rule effect")
         if not evidence or any(evidence_id not in self.evidence for evidence_id in evidence):

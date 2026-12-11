@@ -4,7 +4,10 @@ Only the joined site parameters become constants. Remaining parameters still
 use the standard MolIR solver and its original binding-check accounting.
 """
 
+from itertools import groupby
+
 from finite import C, V, template
+from member_count import OP as COUNT_MEMBERS, map_member_terms
 
 
 def track_bindings(guards, domains, tracks):
@@ -64,6 +67,10 @@ def lower_rules(rules, sorts, paths):
                     return op
                 def term(t):
                     return terms[t[1]] if t[0] else t
+                if op[0] == COUNT_MEMBERS:
+                    result = map_member_terms(op, term)
+                    result[2] = [atom for atom, _ in groupby(sorted(result[2]))]
+                    return result
                 if op[0] in (4, 9):
                     return [op[0], *map(term, op[1:])]
                 return [*op[:-1], list(map(term, op[-1]))]

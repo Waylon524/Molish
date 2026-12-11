@@ -1,0 +1,22 @@
+# Twelve representative kinetochores before anaphase. "attached" means an
+# attachment that satisfies this checkpoint. The trace ends at anaphase onset.
+# The inhibitory signal and its clearance are implicit (Rieder et al., PMID 7642709).
+model PopulationCheckpoint
+entities Kinetochore = K1, K2, K3, K4, K5, K6, K7, K8, K9, K10, K11, K12
+entities CellCycle = Cell
+state Attachment of Kinetochore = unattached, attached
+state Phase of Cell = pre_anaphase, anaphase
+
+rule attach(k: Kinetochore) when is(Phase, pre_anaphase) & is(Attachment, k, unattached) -> set(Attachment, k, attached)
+rule detach(k: Kinetochore) when is(Phase, pre_anaphase) & is(Attachment, k, attached) -> set(Attachment, k, unattached)
+rule begin_anaphase when is(Phase, pre_anaphase)
+    & count(k: Kinetochore where is(Attachment, k, attached)) == 12
+    -> set(Phase, anaphase)
+
+query onset = is(Phase, anaphase)
+query without_K1 = onset without attach(K1)
+query without_K2 = onset without attach(K2)
+expect reachable onset
+expect unreachable without_K1
+expect unreachable without_K2
+invariant attached_at_onset(k: Kinetochore) = not (is(Phase, anaphase) & is(Attachment, k, unattached))
