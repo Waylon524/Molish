@@ -105,7 +105,7 @@ query each split = NB >= 17 & ND >= 15
         limited = pack(1, question)
         body = parse(result, 2)
         body[1] = dg(limited)
-        with self.assertRaisesRegex(ValueError, "BUDGET"):
+        with self.assertRaisesRegex(ValueError, "shared check budget"):
             verify_certificate(compiled[1], limited, pack(2, body))
 
     def test_shared_budget_checked_before_expanding_a_mixed_closure(self):
