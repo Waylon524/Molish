@@ -92,7 +92,7 @@ def _aggregate(statuses, quantifier):
 def withdraw_source(model, package, engine, report, source, query, *, max_checks=100_000, max_initials=None,
                     budget=100_000, source_groups=()):
     """Return evidence-table proofs. A missing evidence match leaves the biology open."""
-    from molish import check_queries
+    from molish import check_subquery
 
     if query not in model.queries:
         raise ValueError(f"unknown withdrawal query {query}")
@@ -149,7 +149,7 @@ def withdraw_source(model, package, engine, report, source, query, *, max_checks
                            alternatives=[alternatives[cid] for cid in selected if cid in ids],
                            queries={query: (target, [])}, expectations={}, scoped_expectations=[])
         blob, evaluator = evidence.package()
-        verification = check_queries(evidence, blob, evaluator, max_checks=min(max_checks, budget - charged - 1),
+        verification = check_subquery(evidence, blob, evaluator, max_checks=min(max_checks, budget - charged - 1),
                                      all_initials=True)
         outcome = verification["queries"][query]
         charged += 1 + outcome["stats"]["checks"]

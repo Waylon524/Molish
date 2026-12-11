@@ -38,7 +38,7 @@ def specialize_guard(guard, terms):
 
 def reachable_bindings(model, package, engine, request, *, budget, max_checks, max_initials=None, closure_only=False):
     # The same entry point verifies witnesses, negative proofs and all initial cases.
-    from molish import check_queries
+    from molish import check_subquery
 
     if isinstance(request, str) or not request:
         raise ValueError("--reachable-bindings requires a target followed by optional variable names")
@@ -72,7 +72,7 @@ def reachable_bindings(model, package, engine, request, *, budget, max_checks, m
         fixed_target = [[sorts[i] for i in remaining], unique([g for g, _ in conditions])]
         one = replace(model, queries={name: (fixed_target, disabled)}, invariants={}, expectations={}, scoped_expectations=[],
                       query_conditions={name: conditions}, target_parameters={name: residual})
-        output = check_queries(one, package, engine, max_checks=min(max_checks, available - 1),
+        output = check_subquery(one, package, engine, max_checks=min(max_checks, available - 1),
                                all_initials=True, max_initials=max_initials, closure_only=closure_only)["queries"][name]
         solver_checks += output["stats"]["checks"]
         query_bytes += len(output["queryCbor"]) // 2

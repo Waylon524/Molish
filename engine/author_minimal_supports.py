@@ -13,7 +13,7 @@ from molir import dg
 
 
 def minimal_supports(model, package, engine, request, *, budget, max_checks, max_initials=None, closure_only=False):
-    from molish import check_queries
+    from molish import check_subquery
 
     if isinstance(request, str) or len(request) < 2:
         raise ValueError("--minimal-supports requires a query and at least one candidate rule")
@@ -77,7 +77,7 @@ def minimal_supports(model, package, engine, request, *, budget, max_checks, max
                 removed = [r for r in active if r not in kept]
                 disabled = sorted(set(baseline).union(removed))
                 trial = replace(template, queries={name: (target, disabled)})
-                result = check_queries(trial, package, engine, min(remaining, max_checks), all_initials=True,
+                result = check_subquery(trial, package, engine, min(remaining, max_checks), all_initials=True,
                                        max_initials=max_initials, closure_only=closure_only)["queries"][name]
                 row = evaluation(result, removed)
                 row["disabledCandidates"] = row.pop("added")

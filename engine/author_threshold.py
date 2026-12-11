@@ -69,7 +69,7 @@ def threshold_family(model, zero, one, maximum):
 def minimum_threshold(model, package, engine, request, *, budget=100_000, max_checks=100_000,
                       max_initials=None, closure_only=False):
     """ZERO and ONE describe the target at consecutive ticks. STEP only scales reported values."""
-    from molish import check_queries
+    from molish import check_subquery
 
     if isinstance(request, str) or len(request) not in (3, 4):
         raise ValueError("--threshold expects ZERO_QUERY ONE_TICK_QUERY MAX_TICKS [STEP]")
@@ -98,7 +98,7 @@ def minimum_threshold(model, package, engine, request, *, budget=100_000, max_ch
         target, conditions = at(tick)
         trial = replace(model, queries={zero: (target, bans)}, query_conditions={zero: conditions},
                         invariants={}, expectations={}, scoped_expectations=[])
-        row = check_queries(trial, package, engine, max_checks=min(available - 1, max_checks),
+        row = check_subquery(trial, package, engine, max_checks=min(available - 1, max_checks),
                             max_initials=max_initials, closure_only=closure_only)["queries"][zero]
         checks = row["stats"]["checks"]
         report["solverChecks"] += checks

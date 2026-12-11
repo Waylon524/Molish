@@ -83,13 +83,26 @@ def with_readouts(model, package, engine, path):
     return apply_readout_inputs(model, package, engine, load_readouts(path, model, engine))
 
 
-def check_queries(model, package, engine, max_checks=100_000, *, max_worlds=64, **options):
+def check_queries(model, package, engine, max_checks=100_000, *, max_worlds=64, obligations=(), **options):
     from open_world import MAX_WORLDS, check_worlds
     if type(max_worlds) is not int or not 1 <= max_worlds <= MAX_WORLDS:
         raise ValueError(f"max-worlds must be between 1 and {MAX_WORLDS}")
     if model.open_relations:
-        return check_worlds(model, package, dict(options, max_checks=max_checks), max_worlds, _check_concrete)
-    return _check_concrete(model, package, engine, max_checks, **options)
+        report = check_worlds(model, package, dict(options, max_checks=max_checks), max_worlds, _check_concrete)
+    else:
+        report = _check_concrete(model, package, engine, max_checks, **options)
+    targets = dict.fromkeys([*model.obligations, *obligations])
+    if targets:
+        from proof_session import describe
+        report["obligations"] = {name: describe(model, report, name) for name in targets}
+    return report
+
+
+def check_subquery(model, package, engine, *args, **options):
+    """A projected analysis asks only its own question, without rerunning top-level directives."""
+    reduced = replace(model, obligations=[], directives=[], discoveries=[], properties={}, numeric_properties={},
+                      mechanisms={}, refinements={}, invariant_parts={}, inevitable=[])
+    return check_queries(reduced, package, engine, *args, **options)
 
 
 def _check_concrete(model, package, engine, max_checks=100_000, *, contact_views=(), max_initials=None, explain=False,
@@ -793,6 +806,8 @@ def add_check_options(check):
                        help="count distinct pattern bindings along a witness: TRACE PATTERN VARIABLE [VARIABLE ...]")
     check.add_argument("--must-reach", dest="eventual", metavar="QUERY", action="append", default=[],
                        help="check eventual satisfaction on every maximal execution, without fairness")
+    check.add_argument("--obligations", action="append", default=[], metavar="TARGET",
+                       help="show the checked context and unresolved obligations as JSON")
     check.add_argument("--discover", action="append", default=[], choices=("conservation", "invariants", "dependencies"),
                        help="infer and check candidate laws or list rule dependencies")
     check.add_argument("--max-worlds", type=int, default=64,
@@ -849,6 +864,8 @@ def main():
     parser.add_argument("--version", action="version", version=f"Molish {VERSION}")
     commands = parser.add_subparsers(dest="command", required=True)
     add_verify_command(commands)
+    from proof_session import add_assist_command, run_assist
+    add_assist_command(commands)
     compile_cmd = commands.add_parser("compile", help="write a Molish v1.0 model containing MolIR")
     compile_cmd.add_argument("source", type=Path)
     compile_cmd.add_argument("-o", "--output", type=Path, required=True)
@@ -871,6 +888,8 @@ def main():
     refs.add_argument("right", type=Path)
     args = parser.parse_args()
     try:
+        if args.command == "assist":
+            sys.exit(run_assist(args))
         if args.command == "verify":
             message, code = verify_artifact(args)
             print(message)
@@ -931,6 +950,8 @@ def main():
                 args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
             elif "staticRelations" in report:
                 print(json.dumps({"staticRelations": report["staticRelations"]}))
+            if "obligations" in report and not args.output:
+                print(json.dumps({"obligations": report["obligations"]}, ensure_ascii=False))
             if "openWorld" in report:
                 from open_world import world_lines
                 for line in world_lines(report):
@@ -1083,6 +1104,9 @@ def main():
             if code:
                 sys.exit(code)
     except (OSError, ValueError) as error:
+        if args.command == "assist":
+            print(json.dumps({"error": str(error)}, ensure_ascii=False))
+            sys.exit(2)
         parser.exit(2, f"{error}\n")
 
 
