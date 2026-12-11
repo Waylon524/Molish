@@ -40,8 +40,8 @@ def _transitions(engine, slot, test):
     weights = _weights(*test[2:])
     transitions = []
     for rid, (_, guards, effects) in sorted(engine.rules.items()):
-        before = {g[2] for g in guards if g[:2] == [0, slot]}
-        after = {e[2] for e in effects if e[:2] == [0, slot]}
+        before = {g[2] for g in guards if g[0] == 0 and g[1] == slot}
+        after = {e[2] for e in effects if e[0] == 0 and e[1] == slot}
         if len(before) > 1 or len(after) > 1:
             continue  # conflicting guard or simultaneous writes are never enabled
         polynomial = _delta(engine, weights, effects)
