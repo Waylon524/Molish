@@ -1,0 +1,16 @@
+# Two transformations use one gate. A bound molecule remains on its original side until release.
+model ReversibleCycle
+entities Compartment = Pool
+state Gate of Pool = idle, busy
+counter Fresh of Pool unit molecule max 4
+counter Done of Pool unit molecule max 4
+initial Fresh = 4
+
+use mechanisms.convert as process(Src=Fresh, Dst=Done, Gate=Gate, Batch=1)
+use mechanisms.convert as recover(Src=Done, Dst=Fresh, Gate=Gate, Batch=1)
+
+possible completed = Done == 4
+expect reachable completed
+always total = Fresh + Done + process__Held + recover__Held == 4
+refine transfer = coarse.cycle preserves conserved
+    via Raw=Fresh + process__Held, Product=Done + recover__Held

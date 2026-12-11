@@ -1,0 +1,8 @@
+model CoarseCycle
+entities Compartment = Pool
+counter Raw of Pool unit molecule max 4
+counter Product of Pool unit molecule max 4
+initial Raw = 4
+rule forward when Raw >= 1 -> decrease Raw by 1 & increase Product by 1
+rule backward when Product >= 1 -> decrease Product by 1 & increase Raw by 1
+always conserved = Raw + Product == 4
