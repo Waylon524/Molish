@@ -95,7 +95,7 @@ E 至少引用一个计数器，`2 ≤ m < 2³²` 且 `0 ≤ r < m`。核查器�
 
 按关系 ID 顺序，再按各参数域的实体 ID 笛卡尔积字典序，枚举开放关系中既未确认为真也未确认为假的元组。未知数 N 至多为 256。每个世界在选择初态前一次性确定全部未知元组，整个运行中保持不变。世界编号从 0 到 `2ᴺ−1`，第 i 个未知元组对应从低位开始的第 i 位。将置位元组加入基础模型的静态事实，排序后重新编码成具体种类 0 模型 M。世界编号由顺序推导，无需作为 CBOR 整数存储。
 
-种类 24 为 `[H(family),worldLimit,innerKind,fields]`。`1 ≤ worldLimit ≤ 4096`，`innerKind` 仅取 1 或 10，即状态或有限事件历史查询。`fields=[quantifier,target,forbid,limits]`。各世界独立使用同一内层预算。种类 25 为 `[H(family),H(query),answer,results]`。`results` 必须按世界编号从 0 起连续包含恰好 `min(2ᴺ,worldLimit)` 份完整内层结果封包字节串。核查器重建对应的 M 和载荷为 `[H(M),quantifier,target,forbid,limits]` 的内层查询，逐一核查并重新聚合。
+种类 24 为 `[H(family),worldLimit,innerKind,fields]`。`1 ≤ worldLimit ≤ 4096`，`innerKind` 可取 1、10 或 19。状态和有限历史查询使用 `fields=[quantifier,target,forbid,limits]`，事件时序性质使用 `fields=[question,limits]`。各世界独立使用同一内层预算。种类 25 为 `[H(family),H(query),answer,results]`。`results` 必须按世界编号从 0 起连续包含恰好 `min(2ᴺ,worldLimit)` 份完整内层结果封包字节串。核查器重建对应的 M 和载荷为 `[H(M),...fields]` 的内层查询，逐一核查并重新聚合。
 
 | `answer` | 充要条件 |
 |---|---|
