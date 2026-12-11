@@ -13,6 +13,7 @@ from finite import cbor, closure_checks_per_state, match_terms
 from key_conflict import key_conflicts
 from member_symmetry import member_state_key
 from proof_chain import find_chain
+from transfer_witness import transfer_plan
 from unwritten import WriterIndex, writer_restrictions
 
 
@@ -222,6 +223,24 @@ def bounded(engine, quantifier, target, limits, forbid=(), *, stats=None, compac
         end = start
         key = None
         if binding is None and compact and case_initial is None:
+            actions = transfer_plan(engine, start, target, forbid, limits[1] - used[1],
+                                    limits[2] - used[2], limits[3] - used[3])
+            if actions is not None:
+                current, events = start, []
+                for rid in actions:
+                    spend(2)  # The plan has reserved every step and one final match.
+                    tested += 1
+                    update = engine.step(current, rid, [], forbid)
+                    if update is None:
+                        break
+                    spend(1)
+                    current, delta = update
+                    events.append([rid, [], delta])
+                else:
+                    _, goal_binding = match(current)
+                    case = [start, 0, [events, goal_binding]]
+                    if goal_binding is not None and len(cbor(case)) <= limits[3] - used[3]:
+                        return case, 0
             key = member_state_key(engine, start, target, forbid, limits[1] - used[1] + 1)
         orbits = {key(start)} if key else set()
         deferred = {}
