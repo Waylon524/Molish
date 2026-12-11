@@ -4,7 +4,7 @@
 >
 > **A declarative language for molecular and cellular mechanisms.** Describe a mechanism as rules, check how an intervention changes what can happen, and replay a verified sequence of events.
 
-[![Molish v1.1](https://img.shields.io/badge/Molish-v1.1-34785a)](https://github.com/Waylon524/Molish/releases/tag/v1.1)
+[![Molish v2.0](https://img.shields.io/badge/Molish-v2.0-34785a)](docs/releases/v2.0.md)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776ab)](#quick-start)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE)
 
@@ -14,9 +14,7 @@
 
 ## 中文
 
-**当前源码为 v1.2.0。** 在仓库根目录运行 `bin/molish check examples/author/transfer-proofs.mol --dependencies split33`，可查看从守恒律到区室容量上限的组合证明，并重放相邻可达目标的 62 步见证。[新语法与示例](docs/releases/v1.2.md) · [证明复用](author/proofs.md) · [符号归纳](author/induction.md) · [谓词与路径性质](author/constructs.md) · [证据追踪](author/dependencies.md)
-
-以下下载链接与基准表保留已发布的 v1.1 版本。要运行新示例，请使用当前源码或从当前提交构建的 v1.2.0 包。
+**Molish v2.0.0** 可以按构象证明钠钾泵的交换比例，利用群体对称性检查 12 个动粒的附着顺序，也可以找出哪些未知配对会改变受体激活的结论。[八项更新与示例](docs/releases/v2.0.md) · [作者语言](author/README.md) · [交互式证明](author/proof-session.md) · [证书扩展](engine/Molish-v2.0-extensions.md)
 
 [快速开始](#快速开始) · [基准成绩](#基准成绩) · [核心特性](#核心特性) · [仓库结构](#仓库结构) · [验证与贡献](#验证与贡献)
 
@@ -24,19 +22,16 @@
 
 用 `.mol` 描述模型中的实体、事实、规则和要检验的问题。编译器生成 MolIR，求解器搜索可达状态，验证器复核见证或不可达证明。运行以下命令需要 Python 3.9 或更高版本，只使用标准库。
 
+在仓库根目录或 v2.0.0 的解压目录运行以下命令。Windows 可用 `python bin/molish`。
+
 ```sh
-curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.1/molish-1.1.0.tar.gz
-curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.1/molish-1.1.0.tar.gz.sha256
-shasum -a 256 -c molish-1.1.0.tar.gz.sha256
-tar -xzf molish-1.1.0.tar.gz
-cd molish-1.1.0
 bin/molish --version
+bin/molish check examples/author/phase-pump.mol -o pump.json
+bin/molish verify pump.json --source examples/author/phase-pump.mol
 bin/molish check examples/author/receptor-ligand.mol
 ```
 
-解压后可将 `bin` 加入 PATH。在 Windows 上可用 `python bin/molish`。此包包含 v1.1 编译器、核查器和标准库。模型与查询沿用 v1.0 二进制封包。新增的计数和容量证明须用 v1.1 核查器读取。[v1.1 发布说明](docs/releases/v1.1.md)
-
-命令行下载包附带快速入门、五任务研究和基准测量的输入。要运行本页的其他示例或动画，请使用[完整源码](https://github.com/Waylon524/Molish/tree/v1.1)。
+从当前提交构建便携包可运行 `python3 tools/build_release.py --output dist`。下文的基准表保留 [v1.1 的历史测量](benchmarks/v1.1/)。
 
 在这个模型中，R1 和 R2 都能识别 L2，初态只有 L1 在场。下面两个查询来自示例文件。
 
@@ -122,10 +117,10 @@ python3 engine/export_enzyme.py --source my-enzyme.json my-trace.json
 
 - **机制建模。** 用有稳定 ID 的实体表示分子、复合体和区室，用类型化关系、状态槽和有界计数器表达结合、转运与调节。可复用的规则模板声明参与者类型、守卫和效果。规则与模块的守卫基于同一前态求值，效果作为一次状态变化提交。
 - **查询与干预。** 从指定初态搜索目标，可以禁用整条规则或某个具体绑定。事件见证记录可重放的路径。闭包证书列出一组包含初态、在干预下对允许后继封闭且不含目标的状态。当一个必要条件在初态为假，且任何允许的规则都无法使它成立时，也可用该条件的索引证明不可达。下游查询可给出推理链，逐条核对每个可能产生目标的规则缺少哪个必要条件。若查询要求两个不同配体占据同一位点，键冲突证书可直接指出冲突条件和模型声明的唯一键。
-- **版本与来源。** Molish 支持按摘要锁定可复用定义，记录假设、观测和文献等证据，按上下文筛选适用断言，并核查单条轨迹从细粒度模型到粗粒度模型的投影。机器封包采用确定性 CBOR，以 SHA-256 摘要绑定模型、查询和结果。
+- **版本与来源。** Molish 支持按摘要锁定可复用定义，记录假设、观测和文献等证据，按上下文筛选适用断言，并核查细粒度模型到粗粒度模型的单条轨迹投影或可达状态间的模拟关系。机器封包采用确定性 CBOR，以 SHA-256 摘要绑定模型、查询和结果。
 - **重放与可视化。** 宿主可以通过实体 ID 和区室名把已核查的轨迹绑定到场景。规范定义了面向 Molstage 等宿主的 3D 重放清单和带证据引用的知识图谱快照。TypeScript 空间运行时按宿主提供的区域约束和随机种子，生成可复现的群体位置与插值轨迹。
 
-Molish v1.1 编译器将 MolIR 直接写入模型包。模型、查询和证书使用同一 v1.0 格式。Python 参考实现面向小型、显式初态模型。物理时间、扩散和反应速率由外部定量模型定义，SBML / BNGL 部分目前只定义适配资格检查。[模型与证书格式](engine/Molish-v1.0-spec.md) · [空间运行时说明](spatial/README.md)
+Molish v2.0 编译器将 MolIR 直接写入模型包。新证书与指令见[格式扩展](engine/Molish-v2.0-extensions.md)。Python 参考实现面向小型、显式初态模型。物理时间、扩散和反应速率由外部定量模型定义，SBML / BNGL 部分目前只定义适配资格检查。[模型与证书格式](engine/Molish-v1.0-spec.md) · [空间运行时说明](spatial/README.md)
 
 对于单一初态的普通状态查询，可选 PRISM 适配器读取独立的具名绑定速率配置，计算在指定秒数内首次达到目标的概率。[PRISM 适配器](adapters/prism/README.md)
 
@@ -156,7 +151,7 @@ python3 engine/export_enzyme.py | cmp - engine/enzyme-trace.json
 
 ## English
 
-**This source tree contains v1.2.0.** Run `bin/molish check examples/author/transfer-proofs.mol --dependencies split33` for a checked chain of linear bounds and a 62-step witness for the adjacent feasible target. See [new language features and examples](docs/releases/v1.2.md). The published downloads and benchmarks below refer to v1.1.
+**Molish v2.0.0** proves state-dependent transport ratios, checks population transitions while preserving individual identities, and identifies uncertain facts that change a result. See the [eight features and examples](docs/releases/v2.0.md), [proof dialogue](author/proof-session.md) and [binary extensions](engine/Molish-v2.0-extensions.md).
 
 [Quick start](#quick-start) · [Benchmark results](#benchmark-results) · [Core features](#core-features) · [Repository layout](#repository-layout) · [Verification and contributions](#verification-and-contributions)
 
@@ -164,19 +159,16 @@ python3 engine/export_enzyme.py | cmp - engine/enzyme-trace.json
 
 Write entities, facts, rules and questions in a `.mol` file. The compiler produces MolIR, the solver searches reachable states, and the verifier checks the witness or proof of unreachability. The CLI uses Python 3.9 or later and the standard library.
 
+Run these commands in the repository root or the extracted v2.0.0 directory. On Windows, use `python bin/molish`.
+
 ```sh
-curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.1/molish-1.1.0.tar.gz
-curl -fLO https://github.com/Waylon524/Molish/releases/download/v1.1/molish-1.1.0.tar.gz.sha256
-shasum -a 256 -c molish-1.1.0.tar.gz.sha256
-tar -xzf molish-1.1.0.tar.gz
-cd molish-1.1.0
 bin/molish --version
+bin/molish check examples/author/phase-pump.mol -o pump.json
+bin/molish verify pump.json --source examples/author/phase-pump.mol
 bin/molish check examples/author/receptor-ligand.mol
 ```
 
-Add the extracted `bin` directory to PATH if desired. On Windows, run `python bin/molish`. The v1.1 CLI includes the compiler, verifier and author library. Models and queries retain the v1.0 binary envelope. The new count and capacity proofs require the v1.1 verifier. [Release notes](docs/releases/v1.1.md)
-
-The CLI download includes inputs for the quick start, five-task study and benchmarks. Use the [full source tree](https://github.com/Waylon524/Molish/tree/v1.1) for the other examples and animation demos on this page.
+Build a portable archive of the current commit with `python3 tools/build_release.py --output dist`. The tables below report [historical v1.1 measurements](benchmarks/v1.1/).
 
 In this model, both R1 and R2 recognize L2. Only L1 is initially present. Try these two queries from the file.
 
@@ -262,10 +254,10 @@ Both models start with one free molecule of each type. The optional Molish adapt
 
 - **Mechanism models.** Give molecules, complexes, and compartments stable IDs. Use typed relations, state slots, and bounded counters to describe binding, transport, and regulation. Reusable rule templates declare typed participants, guards, and effects. Rule and module guards evaluate against the same pre-state, and effects apply as one state transition.
 - **Queries and interventions.** Search for a target from a given initial state and disable whole rules or individual bindings. An event witness records a replayable path. A closure certificate identifies a set that contains the initial state, is closed under the allowed transitions, and excludes the target. A compact certificate can instead identify a required ground condition that is initially false and that no permitted rule can establish. For downstream outcomes, a proof chain identifies a missing prerequisite for each rule that could produce the goal. When a query requires two distinct ligands at a single-occupancy site, a key-conflict certificate identifies the incompatible conditions and the declared key.
-- **Versions and provenance.** Molish pins reusable definitions by digest, records evidence such as assumptions and observations, filters claims by context, and checks the projection of a single trace from a fine-grained model to a coarser one. Deterministic CBOR provides the machine format, and SHA-256 digests bind models, queries, and results.
+- **Versions and provenance.** Molish pins reusable definitions by digest, records evidence such as assumptions and observations, filters claims by context, and checks the projection of traces and verify safety through a forward simulation between fine and coarse models. Deterministic CBOR provides the machine format, and SHA-256 digests bind models, queries, and results.
 - **Replay and visualization.** Host applications can bind checked traces to scenes using entity IDs and compartment names. The specification defines 3D replay manifests for hosts such as Molstage, along with knowledge-graph snapshots that reference evidence. The TypeScript spatial runtime uses host-defined region constraints and a seed to reproduce particle positions and interpolate their motion.
 
-The v1.1 compiler embeds MolIR directly in the model. Models, queries and certificates share the v1.0 format. The Python reference implementation targets small models with explicit initial states. Physical time, diffusion, and reaction rates belong to external quantitative models. The SBML and BNGL provisions currently cover eligibility checks for mapping. [Model and certificate formats (Chinese)](engine/Molish-v1.0-spec.md) · [Spatial runtime guide (Chinese)](spatial/README.md)
+The v2.0 compiler embeds MolIR directly in the model. See the [extensions](engine/Molish-v2.0-extensions.md) for new instructions and proofs. The Python reference implementation targets small models with explicit initial states. Physical time, diffusion, and reaction rates belong to external quantitative models. The SBML and BNGL provisions currently cover eligibility checks for mapping. [Model and certificate formats (Chinese)](engine/Molish-v1.0-spec.md) · [Spatial runtime guide (Chinese)](spatial/README.md)
 
 The optional PRISM adapter takes an ordinary single-initial-state query and a separate rate configuration. It computes the probability of reaching the named goal within a specified number of seconds. [PRISM adapter](adapters/prism/README.md)
 
