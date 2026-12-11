@@ -82,7 +82,16 @@ def with_readouts(model, package, engine, path):
     return apply_readout_inputs(model, package, engine, load_readouts(path, model, engine))
 
 
-def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(), max_initials=None, explain=False,
+def check_queries(model, package, engine, max_checks=100_000, *, max_worlds=64, **options):
+    from open_world import MAX_WORLDS, check_worlds
+    if type(max_worlds) is not int or not 1 <= max_worlds <= MAX_WORLDS:
+        raise ValueError(f"max-worlds must be between 1 and {MAX_WORLDS}")
+    if model.open_relations:
+        return check_worlds(model, package, dict(options, max_checks=max_checks), max_worlds, _check_concrete)
+    return _check_concrete(model, package, engine, max_checks, **options)
+
+
+def _check_concrete(model, package, engine, max_checks=100_000, *, contact_views=(), max_initials=None, explain=False,
                   binding_targets=(), binding_budget=DEFAULT_BINDING_BUDGET, closure_only=False, observations=(),
                   comparisons=(), all_initials=False, reachable_bindings=(), minimal_blocks=(),
                   analysis_budget=DEFAULT_ANALYSIS_BUDGET, block_max_size=None, compare_when=None,
@@ -725,6 +734,14 @@ def print_observations(outcome):
 
 
 def check_exit_code(report, *, all_initials=False, compare_when=None):
+    if "openWorld" in report:
+        scope = report["openWorld"]
+        codes = {w["exitCode"] for w in scope["worlds"]}
+        if 1 in codes:
+            return 1
+        incomplete = (not scope["complete"] or 3 in codes or
+                      any(not q["complete"] for q in report["queries"].values()))
+        return 3 if incomplete else 0
     statuses = [row["status"] for group in ("invariants", "expectations") for row in report[group].values()]
     statuses.extend(row["status"] for row in report.get("scopedExpectations", []))
     statuses.extend(row["status"] for row in report.get("theorems", {}).values())
@@ -756,6 +773,8 @@ def add_check_options(check):
                        help="count distinct pattern bindings along a witness: TRACE PATTERN VARIABLE [VARIABLE ...]")
     check.add_argument("--must-reach", dest="eventual", metavar="QUERY", action="append", default=[],
                        help="check eventual satisfaction on every maximal execution, without fairness")
+    check.add_argument("--max-worlds", type=int, default=64,
+                       help="maximum open-world completions (1 to 4096, default 64)")
     check.add_argument("--max-initials", type=int, help="maximum number of initial cases searched")
     check.add_argument("--all-initials", action="store_true",
                        help="continue after a decisive case and list every initial verdict under one shared budget")
@@ -854,7 +873,13 @@ def main():
             return
         if args.command == "symbols":
             package = args.package.read_bytes()
-            digest, symbols = read_symbols(package)
+            from open_world import FAMILY
+            from molir import decode_cbor
+            if decode_cbor(package)[:4] == ["Molish", 1, 0, FAMILY]:
+                base, _, _ = parse(package, FAMILY)
+                digest, symbols = read_symbols(base)
+            else:
+                digest, symbols = read_symbols(package)
             print(json.dumps({"modelDigest": dg(package).hex(), "symbolsDigest": digest.hex(),
                               "symbols": symbols}, indent=2))
             return
@@ -869,6 +894,8 @@ def main():
             for message in model.diagnostics:
                 print(f"warning: {message}", file=sys.stderr)
             if args.readouts is not None:
+                if model.open_relations:
+                    raise ValueError("apply quantitative inputs before declaring uncertain relations")
                 model, package, engine, _ = with_readouts(model, package, engine, args.readouts)
             protect_imports(model, args.source, args.output)
             args.output.write_bytes(package)
@@ -882,6 +909,11 @@ def main():
                 args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
             elif "staticRelations" in report:
                 print(json.dumps({"staticRelations": report["staticRelations"]}))
+            if "openWorld" in report:
+                from open_world import world_lines
+                for line in world_lines(report):
+                    print(line)
+                sys.exit(check_exit_code(report))
             show_initials = "initialCases" in report and (args.all_initials or args.reachable_bindings or "scopedExpectations" in report)
             numbers = print_initial_contexts(report["initialCases"]) if show_initials else None
             for name, outcome in report["queries"].items():

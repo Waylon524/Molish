@@ -137,6 +137,9 @@ class AuthorModel:
     fields: dict = field(default_factory=dict)    # state name -> per-member enum
     relations: dict = field(default_factory=dict)  # name -> (relation ID, ordered group names)
     dynamic_keys: dict = field(default_factory=dict)  # mutable relation -> unique keys
+    open_relations: set = field(default_factory=set)
+    denied_facts: set = field(default_factory=set)
+    unknown_facts: set = field(default_factory=set)
     static_facts: set = field(default_factory=set)        # (relation ID, ordered entity IDs)
     next_relation_id: int = CONTACT + 1
     diagnostics: list = field(default_factory=list)
@@ -559,6 +562,9 @@ class AuthorModel:
             used = {s for path in self.tracks.values() for s in path}
             require(len(set(sites)) == len(sites) and used.isdisjoint(sites), "repeated track site")
             self.tracks[track] = sites
+        elif line.startswith("open static "):
+            self.statement(line[5:])
+            self.open_relations.add(next(reversed(self.relations)))
         elif line.startswith(("static ", "dynamic ")):
             mode, signature = line.split(" ", 1)
             signature, *constraints = re.split(r"\s+key(?=\()", signature)
@@ -579,12 +585,18 @@ class AuthorModel:
                             f"invalid key positions for {name}")
                     keys.append(sorted(positions))
                 self.dynamic_keys[name] = unique(keys)
-        elif line.startswith("fact "):
-            for op, args in calls(line[5:]):
+        elif line.startswith(("fact ", "deny ", "unknown ")):
+            mode, items = line.split(" ", 1)
+            tables = {"fact": self.static_facts, "deny": self.denied_facts, "unknown": self.unknown_facts}
+            for op, args in calls(items):
                 require(op in self.relations and op not in self.dynamic_keys, f"fact expects a declared static relation, got {op}")
+                require(mode == "fact" or op in self.open_relations, f"{mode} requires open static {op}")
                 guard, = self.instructions(op, args, {})
                 _, rid, terms = guard
-                self.static_facts.add((rid, tuple(entity for _, entity in terms)))
+                atom = rid, tuple(entity for _, entity in terms)
+                require(not any(atom in table for k, table in tables.items() if k != mode),
+                        f"contradictory declaration for {op}({', '.join(args)})")
+                tables[mode].add(atom)
         elif match := re.fullmatch(rf"counter ({NAME}) of ({NAME}) unit ({NAME}) max (\d+)( readonly)?", line):
             name, owner, unit, maximum, readonly = match.groups()
             self.unused(name)
@@ -866,6 +878,9 @@ class AuthorModel:
         lower_evidence(self, core, claims)
         package = model_package(core, sources=sources, claims=claims)
         checked, _, _ = assemble(package, {})
+        if self.open_relations:
+            from open_world import family
+            return family(self, package), None
         return package, Engine(checked)
 
     def symbols(self):

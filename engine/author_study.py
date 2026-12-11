@@ -13,7 +13,7 @@ from author_verify import provenance
 from molish import add_check_options, check_exit_code, check_queries
 
 
-BUDGET_OPTIONS = {"maxChecks": "max_checks", "maxInitials": "max_initials",
+BUDGET_OPTIONS = {"maxWorlds": "max_worlds", "maxChecks": "max_checks", "maxInitials": "max_initials",
                   "bindingBudget": "binding_budget", "analysisBudget": "analysis_budget"}
 
 

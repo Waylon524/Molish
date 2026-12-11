@@ -83,6 +83,9 @@ def verify_certificate(package, query, result):
     """Verify an aggregate result or one AF case directly, without searching for a proof."""
     try:
         fields = decode_cbor(query)
+        from open_world import WORLD_QUERY, verify_worlds
+        if isinstance(fields, list) and fields[:4] == ["Molish", 1, 0, WORLD_QUERY]:
+            return "open-world result", verify_worlds(package, query, result)
         from induction import INDUCTION_QUERY, verify_induction
         if isinstance(fields, list) and fields[:4] == ["Molish", 1, 0, INDUCTION_QUERY]:
             return "induction theorem", verify_induction(package, query, result)

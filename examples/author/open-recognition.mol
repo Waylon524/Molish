@@ -1,0 +1,19 @@
+# Both ligands are present, but only the R1–L1 and R2–L1 tests are settled.
+model OpenRecognition
+entities Receptor = R1, R2
+entities Ligand = L1, L2
+state Activity of Receptor = inactive, active
+open static recognizes(Receptor, Ligand)
+fact recognizes(R1, L1)
+deny recognizes(R2, L1)
+unknown recognizes(R2, L2)
+
+rule signal(r: Receptor, l: Ligand)
+    when recognizes(r, l) & is(Activity, r, inactive)
+    -> set(Activity, r, active)
+
+possible known = is(Activity, R1, active)
+possible sensitive = is(Activity, R2, active)
+possible blocked = sensitive without signal(R2, L2)
+expect reachable known
+expect unreachable blocked
