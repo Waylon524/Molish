@@ -31,6 +31,8 @@ def check_files(source, options):
     model.read(raw.decode("utf-8"), source)
     package, engine = model.package()
     inputs = {"source": dg(raw).hex()}
+    if model.import_digests:
+        inputs["imports"] = model.import_digests
     options = options.copy()
     with tempfile.TemporaryDirectory() as tmp:
         for field, label in (("readouts", "readouts"), ("entity_refs", "entityRefs")):

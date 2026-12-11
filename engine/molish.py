@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 import sys
@@ -101,6 +102,14 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
     readout_document = None
     if readouts is not None:
         model, package, engine, readout_document = with_readouts(model, package, engine, readouts)
+    # A source-level AF declaration is never an existential query in the report.
+    # Keep its underlying state predicate available only to the AF checker.
+    property_model = model
+    declared_af = [key for key in model.inevitable if key in model.queries]
+    if declared_af:
+        model = replace(model, queries={n: q for n, q in model.queries.items() if n not in declared_af},
+                        inevitable=[])
+        eventual = tuple(dict.fromkeys([*declared_af, *eventual]))
     align_cycles = tuple(align_cycles)
     if not align_cycles and (cycle_bindings or cycle_anchor is not None or cycle_length is not None):
         raise ValueError("cycle options require --align-cycle LEFT RIGHT")
@@ -145,7 +154,7 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
         view = prepare_observation(model, names, has_occupancy=CONTACT in engine.rels)
         views_by_target.setdefault(target, []).append(view)
     if CONTACT not in engine.rels:
-        targets = {name: target for name, (target, _) in model.queries.items()} | model.invariants
+        targets = {name: target for name, (target, _) in property_model.queries.items()} | model.invariants
         for name, (_, guards) in targets.items():
             if any(reads_occupancy(g) for g in guards):
                 raise ValueError(f"{name}: undeclared occupancy; use 'use occupancy' with actors and sites")
@@ -442,6 +451,17 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
         if name not in grouped:
             context.invariant(name, target, invariants[name])
 
+    for name, parts in model.invariant_parts.items():
+        if name not in invariants:
+            continue
+        group = invariants[name]
+        group.update(parts=parts, partStatus=group["status"])
+        for status_name in ("FAIL", "UNKNOWN"):
+            failing = next((part for part in parts if invariants[part]["status"] == status_name), None)
+            if failing:
+                group.update(status=status_name, decisivePart=failing)
+                break
+
     outputs = {name: solve(name, target, disabled, model.query_conditions[name] if name in contact_views else (),
                            required_initials=required_through.get(name, 0))
                for name, (target, disabled) in model.queries.items()}
@@ -513,8 +533,11 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
                                  for request in observables]
     if eventual:
         from author_eventual import must_reach
-        report["mustReach"] = [must_reach(model, package, engine, name, budget=analysis_budget, max_checks=max_checks,
+        report["mustReach"] = [must_reach(property_model, package, engine, name, budget=analysis_budget, max_checks=max_checks,
                                           max_initials=max_initials) for name in eventual]
+        if declared_af:
+            report["inevitable"] = {item["target"]: {"verdict": item["verdict"], "analysisIndex": i}
+                                    for i, item in enumerate(report["mustReach"]) if item["target"] in declared_af}
     if thresholds:
         from author_threshold import minimum_threshold
         report["thresholds"] = [
@@ -751,6 +774,12 @@ def add_check_options(check):
                        action="append", default=[], help="recheck evidence for a query after withdrawing a source (repeatable)")
 
 
+def protect_imports(model, source, output):
+    if output is not None and any(output.resolve() == source.resolve().parent / name
+                                  for name in model.import_digests):
+        raise ValueError("output would overwrite an imported module")
+
+
 def main():
     from author_verify import add_verify_command, check_files, verify_artifact
     parser = argparse.ArgumentParser(description=__doc__)
@@ -819,10 +848,12 @@ def main():
                 print(f"warning: {message}", file=sys.stderr)
             if args.readouts is not None:
                 model, package, engine, _ = with_readouts(model, package, engine, args.readouts)
+            protect_imports(model, args.source, args.output)
             args.output.write_bytes(package)
         else:
             options = {key: value for key, value in vars(args).items() if key not in ("command", "source", "output")}
             model, report = check_files(args.source, options)
+            protect_imports(model, args.source, args.output)
             for message in model.diagnostics:
                 print(f"warning: {message}", file=sys.stderr)
             if args.output:
@@ -861,7 +892,7 @@ def main():
                 detail = "unproved rules: " + ", ".join(pending) if pending else "all initial counts and bounds"
                 print(f"theorem {name}: {item['status']} ({detail})")
             for name, row in report["invariants"].items():
-                bad = row["violation"]
+                bad = report["invariants"][row.get("decisivePart", name)]["violation"]
                 if row["status"] == "PASS":
                     detail = negative_detail(bad)
                 elif row["status"] == "FAIL":
@@ -877,6 +908,9 @@ def main():
                 if "cases" in bad:
                     proved = sum(case["verdict"] != "UNKNOWN" for case in bad["cases"])
                     detail += f", {proved}/{len(report['initialCases'])} initial cases proved"
+                if "parts" in row:
+                    detail = (f"violation case {row['decisivePart']}, {detail}" if "decisivePart" in row else
+                              f"all {len(row['parts'])} violation tests excluded")
                 label = "lemma" if "using" in row else "invariant"
                 print(f"{label} {name}: {row['status']} ({detail})")
                 if args.all_initials:
