@@ -9,10 +9,10 @@ From the repository root, run the following with Python 3.9 or newer.
 ```sh
 python3 benchmarks/v1.1/check.py
 # To exercise an extracted release:
-python3 benchmarks/v1.1/check.py --cli /path/to/molish-1.1.0/bin/molish
+python3 benchmarks/v1.1/check.py --exact --cli /path/to/molish-1.1.0/bin/molish
 ```
 
-The checker recompiles the original models and queries, compares the model, query and certificate digests, checks witness lengths against reference distances, and invokes the offline verifier on every certificate. The ledger includes both Molish releases and uses JSON null where there was no BioNetGen comparison. [Query ledger](reachability.json) · [All Molish inputs](models/)
+The checker recompiles the original models and queries, checks answers and witness lengths against reference distances, and invokes the offline verifier on every certificate. Use `--exact` with the historical release to compare the model, query and certificate digests and certificate sizes as well. The ledger includes both Molish releases and uses JSON null where there was no BioNetGen comparison. [Query ledger](reachability.json) · [All Molish inputs](models/)
 
 The 46 shared binding questions comprise 16 about competing for two ligands and 30 about compatible receptor–ligand pairs. BioNetGen 2.9.3 generated a named reaction network for each BNGL input. The first comparison traversed the network's state graph. The second recovered the allowed pairs from the forward and reverse reactions, then computed the maximum number of simultaneously occupied ligands. For each of the four smallest selective-binding networks, full enumeration provided a second check on the matching calculation. Results record input and network hashes. The remaining 32 questions measure processing of individual molecules. [BNGL inputs](bngl/) · [Shared-ligand networks and verdicts](bionetgen-shared.json) · [Selective-binding networks and bounds](bionetgen-selective.json)
 

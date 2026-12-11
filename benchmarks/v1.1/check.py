@@ -1,4 +1,4 @@
-"""Replay the 78 published reachability queries against a Molish v1.1 CLI."""
+"""Replay the 78 published reachability queries against a Molish CLI, optionally reproducing v1.1 bytes."""
 
 import argparse
 from collections import Counter
@@ -13,13 +13,13 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 
 
-def replay(cli, work):
+def replay(cli, work, *, exact=False):
     def run(*args):
         subprocess.run([sys.executable, "-B", cli, *args], check=True, cwd=work, stdout=subprocess.DEVNULL)
 
     def blob(hex_data, expected_hash, filename):
         data = bytes.fromhex(hex_data)
-        if sha256(data).hexdigest() != expected_hash:
+        if exact and sha256(data).hexdigest() != expected_hash:
             raise ValueError(f"{source.name}: {filename} digest mismatch")
         (work / filename).write_bytes(data)
         return len(data)
@@ -37,7 +37,7 @@ def replay(cli, work):
             verdict = q["verdict"]
             blob(q["queryCbor"], ref["querySha256"], "query.cbor")
             size = blob(q["resultCbor"], ref["resultSha256"], "result.cbor")
-            if (size != ref["resultBytes"] or verdict != ref["v1.1"] or
+            if ((exact and size != ref["resultBytes"]) or verdict != ref["v1.1"] or
                     (verdict == "YES" and len(q["events"]) != ref["referenceShortestSteps"])):
                 raise ValueError(f"{source.name}: unexpected result for {name}")
             run("verify", "result.cbor", "--model", "model.cbor", "--query", "query.cbor")
@@ -54,6 +54,7 @@ def replay(cli, work):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", type=Path, default=HERE.parents[1] / "bin/molish")
+    parser.add_argument("--exact", action="store_true", help="also require byte-for-byte v1.1 artifacts")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        replay(args.cli.resolve(), Path(tmp))
+        replay(args.cli.resolve(), Path(tmp), exact=args.exact)
