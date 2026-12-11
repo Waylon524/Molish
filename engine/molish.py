@@ -19,9 +19,10 @@ from conservation import counter_disequality
 from contact_projection import project_contacts
 from finite import Engine, cbor
 from molir import (applicable_claim_ids, dg, pack, pack_state_query, parse, replay_witness, verify_capacity_bound,
-                   verify_chain, verify_closure, verify_conservation, verify_count_bound, verify_key_conflict,
+                   verify_chain, verify_closure, verify_conservation, verify_count_bound, verify_derivation, verify_key_conflict,
                    verify_unwritten)
 from molish_version import VERSION
+from proof_context import ProofContext
 from solver import RuleBindings, bounded
 from temporal_bindings import HISTORY_OPS
 
@@ -89,7 +90,7 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
                   entity_refs=None, eventual=(), static_relations=()):
     if not 1 <= max_checks < 2**32:
         raise ValueError("max-checks must be a positive 32-bit integer")
-    if not (model.queries or model.invariants or static_relations):
+    if not (model.queries or model.invariants or model.theorems or static_relations):
         raise ValueError("no query or invariant declared")
     if not 1 <= binding_budget < 2**32:
         raise ValueError("binding-budget must be a positive 32-bit integer")
@@ -248,6 +249,14 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
             named.append({"rule": label, "binding": [labels[i] for i in engine.args(terms, args)], "delta": delta})
         return {"frames": [frame(state, include_slots) for state in states], "events": named}
 
+    context = ProofContext(engine)
+    theorems = {}
+    if model.theorems:
+        from induction import prove_theorem
+        for name, record in model.theorems.items():
+            theorems[name] = prove_theorem(package, engine, record)
+            context.theorem(name, record, theorems[name])
+
     def solve(name, target, disabled, view_conditions=(), *, check_limit=max_checks, required_initials=0):
         stats = {}
         quantifier = model.query_quantifiers.get(name, 0)
@@ -266,8 +275,9 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
             case_engine, verified_cases = verify_temporal(package, query, result)
         else:
             query = pack_state_query(model_digest, quantifier, target, forbid, limits)
+            strategy = None if closure_only else context.strategy(target[1], model.lemma_premises.get(name))
             decision = bounded(engine, quantifier, target, limits, forbid, stats=stats, compact=not closure_only,
-                               all_initials=all_initials, required_initials=required_initials)
+                               local_case=strategy, all_initials=all_initials, required_initials=required_initials)
             result = pack(2, [model_digest, dg(query), *decision])
         verdict, covered, stop, proofs = decision
         output = {"verdict": ("YES", "NO", "UNKNOWN")[verdict], "stop": STOP[stop],
@@ -275,7 +285,7 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
                   "queryCbor": query.hex(), "resultCbor": result.hex()}
         cases = {}
         binding_plan = None
-        for start, kind, _ in proofs:
+        for start, kind, proof in proofs:
             case_id = dg(cbor(start))
             if case_id not in initials or case_id in cases:
                 raise ValueError("invalid initial case in result")
@@ -326,7 +336,10 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
                         view["targetBinding"] = row["targetBinding"].copy()
                     row["projection"] = view
             else:
-                if kind == 8:
+                if kind == 9:
+                    steps = verify_derivation(package, query, result, case_id)
+                    row["derivation"] = context.explain(model, start, proof, steps, target, conditions)
+                elif kind == 8:
                     checked = verify_capacity_bound(package, query, result, case_id)
                     guard = target[1][checked[0]]
                     condition = next(text for test, text in conditions if test == guard)
@@ -408,19 +421,31 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
                 output["caseId"] = selected["caseId"]
         return output
 
-    outputs = {name: solve(name, target, disabled, model.query_conditions[name] if name in contact_views else (),
-                           required_initials=required_through.get(name, 0))
-               for name, (target, disabled) in model.queries.items()}
-
     def status(verdict, want):
         if verdict == "UNKNOWN":
             return "UNKNOWN"
         return "PASS" if verdict == want else "FAIL"
 
     invariants = {}
+    grouped = {part for group in model.invariant_parts.values() for part in group}
     for name, target in model.invariants.items():
         violation = solve(name, target, [], required_initials=required_through.get(name, 0))
         invariants[name] = {"status": status(violation["verdict"], "NO"), "violation": violation}
+        if name in model.lemma_premises:
+            entry = invariants[name]
+            entry["using"] = list(model.lemma_premises[name])
+            if entry["status"] == "PASS" and not closure_only:
+                # An unrelated closure is useful diagnostic evidence, but does
+                # not discharge an explicitly requested linear derivation.
+                if not all("derivation" in c for c in violation.get("cases", [violation])):
+                    entry.update(status="UNKNOWN", reason="no linear proof from the listed premises")
+        if name not in grouped:
+            context.invariant(name, target, invariants[name])
+
+    outputs = {name: solve(name, target, disabled, model.query_conditions[name] if name in contact_views else (),
+                           required_initials=required_through.get(name, 0))
+               for name, (target, disabled) in model.queries.items()}
+
     expectations = {}
     for name, want in model.expectations.items():
         expected_verdict = "YES" if want == "reachable" else "NO"
@@ -432,6 +457,8 @@ def check_queries(model, package, engine, max_checks=100_000, *, contact_views=(
             "diagnostics": model.diagnostics,
             "rules": {name: origin for name, (_, origin) in model.rules.items()}, "queries": outputs,
             "invariants": invariants, "expectations": expectations}
+    if theorems:
+        report["theorems"] = theorems
     if selected_facts:
         report["staticRelations"] = selected_facts
     if len(initials) == 1:
@@ -600,6 +627,11 @@ def print_comparison(comparison):
 
 
 def negative_detail(outcome):
+    if "derivation" in outcome:
+        info = outcome["derivation"]
+        reasons = ", ".join(info["premises"])
+        bounds = " and ".join(f"{b['minimum']} > {b['upperBound']}" for b in info["steps"][-1]["branches"])
+        return f"linear contradiction using {reasons}: {bounds}"
     if "capacityBound" in outcome:
         return capacity_bound_text(outcome["capacityBound"])
     if "countBound" in outcome:
@@ -654,6 +686,7 @@ def print_observations(outcome):
 def check_exit_code(report, *, all_initials=False, compare_when=None):
     statuses = [row["status"] for group in ("invariants", "expectations") for row in report[group].values()]
     statuses.extend(row["status"] for row in report.get("scopedExpectations", []))
+    statuses.extend(row["status"] for row in report.get("theorems", {}).values())
     if "FAIL" in statuses:
         return 1
     analyses = ("reachableBindings", "minimalBlocks", "thresholds", "cycleAlignments", "sourceWithdrawals",
@@ -823,6 +856,10 @@ def main():
                     print(f"  contact view target: {' & '.join(goal['retained'])}")
                     if goal["omitted"]:
                         print(f"  checked only in full query: {' & '.join(goal['omitted'])}")
+            for name, item in report.get("theorems", {}).items():
+                pending = [model.compiled_rules[r["ruleId"]][0] for r in item["ruleChecks"] if r["status"] != "PASS"]
+                detail = "unproved rules: " + ", ".join(pending) if pending else "all initial counts and bounds"
+                print(f"theorem {name}: {item['status']} ({detail})")
             for name, row in report["invariants"].items():
                 bad = row["violation"]
                 if row["status"] == "PASS":
@@ -836,11 +873,12 @@ def main():
                     if "targetBinding" in bad:
                         detail += ", " + binding_detail(bad["targetBinding"])
                 else:
-                    detail = bad["stop"]
+                    detail = row.get("reason", bad["stop"])
                 if "cases" in bad:
                     proved = sum(case["verdict"] != "UNKNOWN" for case in bad["cases"])
                     detail += f", {proved}/{len(report['initialCases'])} initial cases proved"
-                print(f"invariant {name}: {row['status']} ({detail})")
+                label = "lemma" if "using" in row else "invariant"
+                print(f"{label} {name}: {row['status']} ({detail})")
                 if args.all_initials:
                     print_case_coverage(bad, numbers, invariant=True)
                 if args.observations:

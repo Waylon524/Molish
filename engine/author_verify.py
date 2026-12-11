@@ -81,6 +81,9 @@ def verify_certificate(package, query, result):
     """Verify an aggregate result or one AF case directly, without searching for a proof."""
     try:
         fields = decode_cbor(query)
+        from induction import INDUCTION_QUERY, verify_induction
+        if isinstance(fields, list) and fields[:4] == ["Molish", 1, 0, INDUCTION_QUERY]:
+            return "induction theorem", verify_induction(package, query, result)
         if isinstance(fields, list) and fields[:4] == ["Molish", 1, 0, AF_QUERY]:
             from author_eventual import verify_must_reach
             return "AF case", verify_must_reach(package, query, result)
