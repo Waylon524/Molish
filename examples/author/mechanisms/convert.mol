@@ -1,0 +1,14 @@
+module Conversion
+port counter Src unit molecule
+port counter Dst unit molecule
+port state Gate = idle, busy
+param Batch
+local counter Held unit molecule max $Batch
+local state Phase = empty, loaded
+
+rule take when is(Gate, idle) & is(Phase, empty) & Src >= $Batch
+    -> decrease Src by $Batch & increase Held by $Batch & set(Gate, busy) & set(Phase, loaded)
+rule release when is(Gate, busy) & is(Phase, loaded) & Held >= $Batch
+    -> decrease Held by $Batch & increase Dst by $Batch & set(Gate, idle) & set(Phase, empty)
+
+guarantee protected = not (is(Gate, idle) & Held > 0)

@@ -14,7 +14,7 @@ def declarations(source):
     for number, raw in enumerate(source.splitlines(), 1):
         text = raw.expandtabs()
         stripped = text.strip()
-        if re.match(r"#(?:dependencies|assumptions|evidence)(?:\s|$)", stripped):
+        if re.match(r"#(?:dependencies|assumptions|evidence|discover|obligations)(?:\s|$)", stripped):
             line = "#" + stripped[1:].partition("#")[0].strip()
         else:
             line = stripped if stripped.startswith("source ") else text.partition("#")[0].strip()
@@ -25,7 +25,8 @@ def declarations(source):
             first, indent, previous = pending
             if depth > indent and (previous.endswith(("=", "->", "&", ",", "+", " when"))
                                    or previous.count("(") > previous.count(")")
-                                   or line.startswith(("&", "->", "+", "when ", "by ", "without ", "also ", "then "))):
+                                   or line.startswith(("&", "->", "+", "when ", "by ", "without ", "also ", "then ",
+                                                      "implies ", "eventually ", "until ", "leads_to ", "via "))):
                 pending = first, indent, previous + " " + line
                 continue
             yield first, previous
@@ -34,12 +35,14 @@ def declarations(source):
         yield pending[0], pending[2]
 
 
-def read_declarations(model, source, filename):
+def read_declarations(model, source, filename, *, allow_refine=True):
     """Only a dotted name beneath the main model's directory can introduce a module."""
     root = Path(filename).resolve().parent
     active = []
 
-    def include(name):
+    loaded = {}
+
+    def load(name):
         if not MODULE.fullmatch(name):
             raise ValueError(f"expected a local dotted module name, got {name!r}")
         path = root.joinpath(*name.split(".")).with_suffix(".mol")
@@ -50,24 +53,44 @@ def read_declarations(model, source, filename):
             key = resolved.relative_to(root).as_posix()
             if key in active:
                 raise ValueError("import cycle: " + " -> ".join(active + [key]))
-            if key in model.import_digests:
-                return
+            if key in loaded:
+                return key, loaded[key]
             if len(active) >= 64:
                 raise ValueError("import nesting exceeds 64 modules")
             data = resolved.read_bytes()
         except (OSError, RuntimeError) as error:
             raise ValueError(f"cannot import {name}: {error}") from None
-        active.append(key)
-        try:
-            visit(data.decode("utf-8"), key, True)
-        finally:
-            active.pop()
-        model.import_digests[key] = sha256(data).hexdigest()
+        digest = sha256(data).hexdigest()
+        if model.import_digests.setdefault(key, digest) != digest:
+            raise ValueError(f"module {name} changed during compilation")
+        loaded[key] = data.decode("utf-8")
+        return key, loaded[key]
+
+    included = set()
+
+    def include(name):
+        key, text = load(name)
+        if key not in included:
+            active.append(key)
+            try:
+                visit(text, key, True)
+            finally:
+                active.pop()
+            included.add(key)
 
     def visit(text, origin, library=False):
         for number, line in declarations(text):
             try:
-                if line.startswith("import "):
+                if not library and (line.startswith("use ") and line != "use occupancy"
+                                    or line.startswith("import ") and " as " in line):
+                    from mechanism_modules import instantiate_mechanism
+                    instantiate_mechanism(model, line, load)
+                elif not library and line.startswith("refine "):
+                    if not allow_refine:
+                        raise ValueError("nested refinement declarations are not allowed")
+                    from refinement import register_refinement
+                    register_refinement(model, line, root, load)
+                elif line.startswith("import "):
                     include(line[7:].strip())
                 elif library and not line.startswith(("template ", "predicate ")):
                     raise ValueError("modules may contain only imports, predicates and templates")
